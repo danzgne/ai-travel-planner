@@ -116,3 +116,12 @@ Kept: the corrected wording. `gitleaks-action` scans only the new commits of eac
 Changed: nothing.
 Rejected: nothing.
 By hand: deciding to fix both before tagging.
+
+## 2026-12-11: import the shared place data and the class eval
+
+Tool: Claude Code.
+Asked for: read the PA#3 rubric, the class brief and the eval README, then copy the product owners' `data/` and the lecturer's `travel-eval/` into the repository byte for byte.
+Kept: `data/` from `DuyITLOR/ai-travel-planner` at commit `50d277c`, the version the dev-set README names, checked against the product owners' git blob ids; `travel-eval/` from the Classroom zip of 10 December (`eval.mjs` sha256 `ce6c207a54e54de4a8e6ffbb4e42831be59bbe3edaa0e8c85a29fb5031bff559`); the dev set's `weather.json` copied into `data/`, as its README asks. `.gitattributes` marks both folders `-text`, so git never changes their line endings, and Prettier and ESLint skip them. `node travel-eval/eval.mjs --data data --check-data` passes: 150 of 150 places can be candidates.
+Changed: the assistant's first byte-for-byte check reported every data file as different. Its shell loop used a variable named `path`, which zsh ties to `PATH`, so `git` was no longer found and every comparison failed. With another name, all 21 files match.
+Rejected: `atp-data-export.zip`, an earlier export of the same data. Its hours, prices, menu items and travel times match `50d277c`, but its `places.json` has no `checked_at`, `images`, `notes` or `verification`, so it is not the published file, and `eval.mjs` requires `checked_at`.
+By hand: downloading the eval zip from Classroom.
