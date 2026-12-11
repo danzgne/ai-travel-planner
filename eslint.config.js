@@ -4,7 +4,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/"]),
+  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "data/", "travel-eval/"]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
