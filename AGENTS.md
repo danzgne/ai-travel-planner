@@ -34,7 +34,7 @@ Run from the repo root. CI runs exactly these, and all four must pass before a t
 - Loosen a validator rule or edit a test to make a check pass, least of all in the commit that turns it green (`git log -p` on the validator and its tests shows it). If one looks wrong, stop and say why.
 - Use a total or per-person cost the model returned. Code computes all money from the plan's stops and items.
 - Let `get_profile` or `search_places` reach a member outside the current trip. Resolve the model's `member` arg against the trip of the signed-in user, so an injected id reads nothing.
-- Treat a limit as just a red `warning`. At a limit the agent stops, and `POST /v2/plans/{planId}/save` still runs the validator, so a draft that breaks a rule is never shared.
+- Treat a limit as just a red `warning`. At a limit the agent stops and returns its best draft, which reaches the group only when the author presses Save, and `POST /v2/plans/{planId}/save` still runs the validator.
 - Write `toolCalls` or `seconds` in `plans.jsonl` from anything but the run itself. `toolCalls` equals that request's lines in the tool log (`eval.mjs` reports `TOOL_COUNT_MISMATCH`).
 - Send names or email addresses to a model. Only places and interests.
 - Make a CI step unable to fail (`|| true`, `continue-on-error`, skipped tests).
