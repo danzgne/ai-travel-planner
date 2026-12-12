@@ -17,6 +17,10 @@ export default defineConfig(
     },
   },
   {
+    files: ["apps/web/src/**"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ["**/*.js"],
     extends: [tseslint.configs.disableTypeChecked],
   },
