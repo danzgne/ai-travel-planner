@@ -4,7 +4,11 @@ Class project for CSC13114 (23KTPM1): an agent that builds a day-by-day schedule
 
 ## Layout
 
-- `apps/api`: the backend (Express 5, TypeScript run directly by Node).
+- `apps/api`: the backend (Express 5, TypeScript run directly by Node). It also serves the built web app.
+- `apps/web`: the web app (React and Vite).
+- `data/`: the place data the product owners shared, commit `50d277c` of `DuyITLOR/ai-travel-planner`, plus the frozen forecast. Never edited.
+- `travel-eval/`: the class eval, as published. Never edited.
+- `docs/contract/`: the API contracts. `docs/contract/README.md` lists every `/v2` endpoint.
 - `AGENTS.md`: rules and permissions for coding assistants (`CLAUDE.md` imports it).
 - `AI-LOG.md`: what the assistants did, and what we kept, changed or rejected.
 
@@ -38,10 +42,18 @@ Each check is one command. CI (`.github/workflows/ci.yml`) runs these exact comm
 - The Anthropic API key belongs to its own Claude Console workspace with a spend limit of **$5 per month**, so a runaway loop cannot cost more than that.
 - Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored, and CI runs gitleaks on every push and pull request.
 
-## Run the API
+## Run locally
 
 ```bash
 npm run dev
+npm run dev:web
 ```
 
-The API listens on `http://localhost:3000` (set `PORT` to change it).
+The first command starts the API on `http://localhost:3000` (set `PORT` to change it). The second starts the web app on `http://localhost:5173`, which sends `/v2` requests to the API.
+
+To run it as it is deployed, build the web app and start the API, which then serves it:
+
+```bash
+npm run build
+npm start --workspace @ai-travel-planner/api
+```

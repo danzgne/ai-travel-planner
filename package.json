@@ -10,6 +10,8 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace @ai-travel-planner/api",
+    "dev:web": "npm run dev --workspace @ai-travel-planner/web",
+    "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
