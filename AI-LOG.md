@@ -134,3 +134,12 @@ Kept: `apps/api/src/data/`, which reads `places.json`, `menu_items.json`, `trave
 Changed: the assistant first read the four data files with `Promise.all`, so its "names the missing file" test depended on which failed read settled first; the files are now read one after another. Its first `npm install --workspace` for the web app printed "no workspace folder present" and installed nothing into `apps/web`; this was caught by reading `apps/web/package.json`, and the install was run again. A test fixture used `document`, which ESLint rejects in the API's test folder. Asking for vite `^8.4.2` also raised the vite that vitest runs on from 8.3.8 to 8.4.2, an upgrade nobody had approved; the web app now asks for `^8.3.8`, so the lockfile only adds packages.
 Rejected: keeping the `/v1` path with string ids, since section 9 of the version 1 contract puts any type change on a new path; version 2 is `/v2`. Stub functions that throw "not implemented": the tracks get types to implement and use fakes in their tests instead, so no stub can ship by mistake. Adding zod only to check data files that are never edited.
 By hand: nothing.
+
+## 2026-12-13: add the shared dependencies
+
+Tool: Claude Code.
+Asked for: one small pull request with the packages more than one track needs, merged before the tracks start, so they do not conflict in `package-lock.json`.
+Kept: `zod` 4.6.7, `pg` 8.23.1 with `@types/pg`, and `@anthropic-ai/sdk` 1.20.0 in `apps/api`; `react-router` 8.5.4 in `apps/web`. Compared with `main`, the lockfile only adds 27 packages and changes the version of none.
+Changed: nothing.
+Rejected: nothing.
+By hand: nothing.
