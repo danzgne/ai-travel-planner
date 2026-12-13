@@ -1,0 +1,283 @@
+import { z } from "zod";
+import type { Dataset } from "../data/dataset.ts";
+import { parseClock, weekdayOf } from "../data/time.ts";
+import type {
+  Agent,
+  AgentWarning,
+  Choice,
+  ProposedPlace,
+  Stop,
+  TripRequest,
+  Violation,
+} from "../shared/types.ts";
+import { aliasMembers } from "./members.ts";
+import type { ModelClient } from "./model.ts";
+import { createRunner, LIMITS, LimitReached, type Runner } from "./runner.ts";
+import { canAfford, itemFor, scheduleStops, type Candidate } from "./schedule.ts";
+import { forecastRain, inForecast } from "./tools/get-weather.ts";
+
+export type AgentDeps = { data: Dataset; model: ModelClient; now: () => number };
+
+type PlaceSummary = {
+  id: string;
+  name: string;
+  category: string;
+  setting: string;
+  interests: string[];
+};
+
+const SHORTLIST = 20;
+const PROPOSE = 12;
+const RAIN_LIMIT = 60;
+
+const SCORE_SYSTEM =
+  "You help a group plan a trip in Ho Chi Minh City. Score each place from 0 to 10 for how well " +
+  "it fits the members' interests, give a one-sentence reason from the place's own data, and pick " +
+  "the part of the day that suits it. Use only the place ids you are given.";
+const REPAIR_SYSTEM =
+  "A trip plan breaks some rules. Choose places to remove from the plan and places to add from " +
+  "the spare list, so that it can keep every rule. Use only the place ids you are given.";
+
+const scoreReply = z.object({
+  places: z.array(
+    z.object({
+      place: z.string(),
+      score: z.number().min(0).max(10),
+      reason: z.string(),
+      slot: z.enum(["morning", "midday", "afternoon", "evening"]),
+    }),
+  ),
+});
+const repairReply = z.object({ remove: z.array(z.string()), add: z.array(z.string()) });
+
+function warningOf(error: unknown): AgentWarning {
+  if (error instanceof LimitReached) return error.warning;
+  throw error;
+}
+
+function rainyAllDay(rain: readonly (number | null)[] | undefined, trip: TripRequest) {
+  if (!rain) return false;
+  const from = Math.floor((parseClock(trip.hours.from) ?? 0) / 60);
+  const to = Math.ceil((parseClock(trip.hours.to) ?? 24 * 60) / 60);
+  for (let hour = from; hour < to; hour++) {
+    const chance = rain[hour];
+    if (chance === null || chance === undefined || chance <= RAIN_LIMIT) return false;
+  }
+  return true;
+}
+
+function shortlistOf(
+  trip: TripRequest,
+  data: Dataset,
+  found: readonly PlaceSummary[],
+  interests: ReadonlyMap<string, readonly string[]>,
+  rain: ReadonlyMap<string, readonly (number | null)[]>,
+) {
+  const wanted = [...interests.values()].flat();
+  return found
+    .filter((summary) => {
+      const place = data.place(summary.id);
+      const item = place && itemFor(place);
+      if (!place || !item || place.id === trip.startingPoint) return false;
+      if (!canAfford(trip, 0, item.priceVnd)) return false;
+      return trip.dates.some(
+        (date) =>
+          (place.hours?.[weekdayOf(date)] ?? []).length > 0 &&
+          (place.setting !== "outdoor" || !rainyAllDay(rain.get(date), trip)),
+      );
+    })
+    .map((summary) => ({
+      summary,
+      fit: wanted.filter((interest) => summary.interests.includes(interest)).length,
+    }))
+    .sort((a, b) => b.fit - a.fit || (a.summary.id < b.summary.id ? -1 : 1))
+    .slice(0, SHORTLIST)
+    .map(({ summary }) => summary);
+}
+
+function scorePrompt(
+  trip: TripRequest,
+  interests: ReadonlyMap<string, readonly string[]>,
+  shortlist: readonly PlaceSummary[],
+) {
+  return JSON.stringify({
+    dates: trip.dates,
+    hours: trip.hours,
+    members: [...interests].map(([member, list]) => ({ member, interests: list })),
+    places: shortlist.map(({ id, name, category, setting, interests: tags }) => ({
+      id,
+      name,
+      category,
+      setting,
+      interests: tags,
+    })),
+  });
+}
+
+function pickProposals(
+  reply: z.output<typeof scoreReply>,
+  shortlist: readonly PlaceSummary[],
+): ProposedPlace[] {
+  const known = new Set(shortlist.map((p) => p.id));
+  const picked = new Map<string, ProposedPlace>();
+  for (const entry of reply.places) {
+    if (known.has(entry.place) && !picked.has(entry.place)) picked.set(entry.place, entry);
+  }
+  return [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+}
+
+const asArgs = (stops: readonly Stop[]) =>
+  stops.map(({ date, place, start, end, items }) => ({
+    date,
+    place,
+    start,
+    end,
+    items: items.map(({ item }) => ({ item })),
+  }));
+
+function check(runner: Runner, stops: readonly Stop[]) {
+  const spending = runner.tool("compute_cost", { stops: asArgs(stops) });
+  const { violations } = runner.tool("validate_plan", { stops: asArgs(stops) }) as {
+    violations: Violation[];
+  };
+  runner.log.rounds.push({ violations });
+  return { spending, violations };
+}
+
+function repairPrompt(
+  stops: readonly Stop[],
+  violations: readonly Violation[],
+  spending: unknown,
+  spare: readonly ProposedPlace[],
+) {
+  return JSON.stringify({
+    plan: stops.map(({ date, place, start, end }) => ({ date, place, start, end })),
+    violations: violations.map(({ code, detail }) => ({ code, detail })),
+    spending,
+    spare: spare.map(({ place, score, reason }) => ({ place, score, reason })),
+  });
+}
+
+function applyRepair(
+  candidates: readonly Candidate[],
+  reply: z.output<typeof repairReply>,
+  spare: readonly ProposedPlace[],
+): Candidate[] {
+  const remove = new Set(reply.remove);
+  const kept = candidates.filter((c) => c.pinned || !remove.has(c.place));
+  const added = spare
+    .filter((p) => reply.add.includes(p.place))
+    .map((p) => ({ place: p.place, score: p.score, slot: p.slot, pinned: false }));
+  return [...kept, ...added];
+}
+
+export function createAgent({ data, model, now }: AgentDeps): Agent {
+  return {
+    async propose(trip) {
+      const { trip: aliased } = aliasMembers(trip);
+      const runner = createRunner({ ctx: { trip: aliased, data }, model, now });
+      let places: ProposedPlace[] = [];
+      let warning: AgentWarning | null = null;
+      try {
+        const rain = new Map<string, readonly (number | null)[]>();
+        for (const date of aliased.dates.filter((d) => inForecast(aliased.asOf, d))) {
+          const weather = runner.tool("get_weather", { date }) as {
+            rainByHour?: (number | null)[];
+          };
+          if (weather.rainByHour) rain.set(date, weather.rainByHour);
+        }
+        const interests = new Map<string, readonly string[]>();
+        for (const { id } of aliased.members) {
+          const profile = runner.tool("get_profile", { member: id }) as { interests: string[] };
+          interests.set(id, profile.interests);
+        }
+        const found = runner.tool("search_places", {}) as { places: PlaceSummary[] };
+        const shortlist = shortlistOf(aliased, data, found.places, interests, rain);
+        if (shortlist.length > 0) {
+          const reply = await runner.ask(
+            scoreReply,
+            SCORE_SYSTEM,
+            scorePrompt(aliased, interests, shortlist),
+          );
+          places = pickProposals(reply, shortlist);
+        }
+      } catch (error) {
+        warning = warningOf(error);
+      }
+      return { places, warning, run: runner.finish() };
+    },
+
+    async schedule(trip, proposal, choice: Choice) {
+      const { trip: aliased, memberId } = aliasMembers(trip);
+      const removed = new Set(choice.removed);
+      const proposed = new Set(proposal.places.map((p) => p.place));
+      const outside = choice.pinned.filter((p) => !proposed.has(p) || removed.has(p));
+      if (outside.length > 0) return { ok: false, unschedulablePins: outside };
+
+      let candidates: Candidate[] = proposal.places
+        .filter((p) => !removed.has(p.place))
+        .map((p) => ({ ...p, pinned: choice.pinned.includes(p.place) }));
+      const rain = (date: string) => forecastRain(aliased.asOf, data, date);
+      const first = scheduleStops(aliased, data, candidates, rain);
+      if (first.unplacedPins.length > 0) {
+        return { ok: false, unschedulablePins: first.unplacedPins };
+      }
+
+      const runner = createRunner({
+        ctx: { trip: aliased, data },
+        model,
+        now,
+        previous: proposal.run,
+      });
+      let stops = first.stops;
+      let best: { stops: Stop[]; violations: Violation[] } = { stops, violations: [] };
+      let warning: AgentWarning | null = null;
+      try {
+        let round = check(runner, stops);
+        best = { stops, violations: round.violations };
+        while (round.violations.length > 0) {
+          if (runner.log.repairRounds >= LIMITS.repairRounds) {
+            throw new LimitReached({
+              code: "repair-limit",
+              detail: `the plan still breaks a rule after ${LIMITS.repairRounds} repair rounds`,
+            });
+          }
+          runner.log.repairRounds += 1;
+          const spare = proposal.places.filter(
+            (p) => !removed.has(p.place) && !candidates.some((c) => c.place === p.place),
+          );
+          const reply = await runner.ask(
+            repairReply,
+            REPAIR_SYSTEM,
+            repairPrompt(stops, round.violations, round.spending, spare),
+          );
+          candidates = applyRepair(candidates, reply, spare);
+          stops = scheduleStops(aliased, data, candidates, rain).stops;
+          round = check(runner, stops);
+          if (round.violations.length < best.violations.length) {
+            best = { stops, violations: round.violations };
+          }
+        }
+      } catch (error) {
+        warning = warningOf(error);
+      }
+
+      const withMemberIds = (stop: Stop): Stop => ({
+        ...stop,
+        items: stop.items.map((line) => ({
+          ...line,
+          for: line.for.map((alias) => memberId(alias) ?? alias),
+        })),
+      });
+      return {
+        ok: true,
+        draft: {
+          stops: best.stops.map(withMemberIds),
+          violations: best.violations,
+          warning,
+          run: runner.finish(),
+        },
+      };
+    },
+  };
+}

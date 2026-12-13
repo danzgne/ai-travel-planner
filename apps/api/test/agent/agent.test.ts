@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import { createAgent } from "../../src/agent/agent.ts";
+import type { ModelClient, ModelRequest } from "../../src/agent/model.ts";
+import type { Proposal, TripRequest } from "../../src/shared/types.ts";
+import { data } from "./fixture.ts";
+
+const trip: TripRequest = {
+  id: "t1",
+  asOf: "2026-12-14",
+  dates: ["2026-12-15"],
+  hours: { from: "08:00", to: "18:00" },
+  startingPoint: "s",
+  members: [
+    { id: "u-42", capVnd: null },
+    { id: "u-7", capVnd: null },
+  ],
+  budget: { kind: "group", totalVnd: 500000 },
+  interests: { "u-42": ["history"], "u-7": ["nature"] },
+};
+
+const scored = {
+  places: [
+    { place: "b", score: 6, reason: "A park for nature.", slot: "midday" },
+    { place: "zz", score: 10, reason: "Made up.", slot: "morning" },
+    { place: "a", score: 8, reason: "A museum for history.", slot: "morning" },
+  ],
+};
+const noChange = { remove: [], add: [] };
+
+// Each reply takes `seconds` on a fake clock that only the model moves.
+function setup(replies: unknown[], seconds = 1) {
+  let ms = 0;
+  const requests: ModelRequest[] = [];
+  const model: ModelClient = {
+    complete(request) {
+      requests.push(request);
+      ms += seconds * 1000;
+      const next = replies.shift();
+      return Promise.resolve({
+        text: typeof next === "string" ? next : JSON.stringify(next),
+        usage: { inputTokens: 100, outputTokens: 20 },
+      });
+    },
+  };
+  const wait = (pause: number) => {
+    ms += pause * 1000;
+  };
+  return { agent: createAgent({ data, model, now: () => ms }), requests, wait };
+}
+
+const calls = (proposal: Pick<Proposal, "run">) =>
+  proposal.run.toolCalls.map((c) => `${c.seq} ${c.tool} ${JSON.stringify(c.args)}`);
+
+describe("agent.propose", () => {
+  it("calls the tools in a fixed order, then proposes the model's places by score", async () => {
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose(trip);
+    expect(calls(proposal)).toEqual([
+      '1 get_weather {"date":"2026-12-15"}',
+      '2 get_profile {"member":"member_1"}',
+      '3 get_profile {"member":"member_2"}',
+      "4 search_places {}",
+    ]);
+    expect(proposal.places).toEqual([
+      { place: "a", score: 8, reason: "A museum for history.", slot: "morning" },
+      { place: "b", score: 6, reason: "A park for nature.", slot: "midday" },
+    ]);
+    expect(proposal.warning).toBeNull();
+    expect(proposal.run).toMatchObject({
+      seconds: 1,
+      repairRounds: 0,
+      usage: { inputTokens: 100, outputTokens: 20 },
+    });
+  });
+
+  it("sends places and interests under aliases, never a user id", async () => {
+    const { agent, requests } = setup([scored]);
+    await agent.propose(trip);
+    const [request] = requests;
+    expect(request?.prompt).toMatch(/member_1/);
+    expect(request?.prompt).toMatch(/history/);
+    expect(request?.prompt).toMatch(/"id":"a"/);
+    expect(JSON.stringify(requests)).not.toMatch(/u-42|u-7/);
+    expect(request?.schema).toMatchObject({ type: "object" });
+  });
+
+  it("leaves out the starting point and places closed on every requested date", async () => {
+    const { agent, requests } = setup([scored]);
+    await agent.propose({ ...trip, dates: ["2026-12-14"] });
+    const prompt = requests[0]?.prompt ?? "";
+    expect(prompt).toMatch(/"id":"a"/);
+    expect(prompt).not.toMatch(/"id":"b"|"id":"s"/);
+  });
+
+  it("asks no weather for a date past the forecast window", async () => {
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose({ ...trip, dates: ["2026-12-24"] });
+    expect(proposal.run.toolCalls.map((c) => c.tool)).not.toContain("get_weather");
+  });
+
+  it("rejects a reply that is not JSON or has the wrong shape", async () => {
+    await expect(setup(["{oops"]).agent.propose(trip)).rejects.toThrow(/not JSON/);
+    await expect(setup([{ places: [{ place: "a" }] }]).agent.propose(trip)).rejects.toThrow(
+      /wrong shape/,
+    );
+  });
+});
+
+describe("agent.schedule", () => {
+  const choice = { pinned: [], removed: [] };
+
+  it("schedules, prices and validates the proposal, with user ids back in the draft", async () => {
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose(trip);
+    const result = await agent.schedule(trip, proposal, choice);
+    if (!result.ok) throw new Error("expected a draft");
+    const { draft } = result;
+    expect(draft.stops.map((s) => `${s.place} ${s.start}-${s.end}`)).toEqual([
+      "a 08:30-09:30",
+      "b 11:00-12:00",
+    ]);
+    expect(draft.stops[0]?.items).toEqual([{ item: "a-t", qty: 1, for: ["u-42", "u-7"] }]);
+    expect(draft.violations).toEqual([]);
+    expect(draft.warning).toBeNull();
+    expect(calls(draft).slice(4)).toEqual([
+      '5 compute_cost {"stops":[{"date":"2026-12-15","place":"a","start":"08:30","end":"09:30","items":[{"item":"a-t"}]},{"date":"2026-12-15","place":"b","start":"11:00","end":"12:00","items":[{"item":"b-t"}]}]}',
+      '6 validate_plan {"stops":[{"date":"2026-12-15","place":"a","start":"08:30","end":"09:30","items":[{"item":"a-t"}]},{"date":"2026-12-15","place":"b","start":"11:00","end":"12:00","items":[{"item":"b-t"}]}]}',
+    ]);
+    expect(draft.run.rounds).toEqual([{ violations: [] }]);
+  });
+
+  it("refuses pins it cannot schedule, and pins outside the proposal", async () => {
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose(trip);
+    expect(await agent.schedule(trip, proposal, { pinned: ["zz"], removed: [] })).toEqual({
+      ok: false,
+      unschedulablePins: ["zz"],
+    });
+    expect(await agent.schedule(trip, proposal, { pinned: ["b"], removed: ["a"] })).toEqual({
+      ok: false,
+      unschedulablePins: ["b"],
+    });
+  });
+
+  it("does not use a removed place", async () => {
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose(trip);
+    const result = await agent.schedule(trip, proposal, { pinned: [], removed: ["b"] });
+    expect(result.ok && result.draft.stops.map((s) => s.place)).toEqual(["a"]);
+  });
+});
+
+describe("the three limits", () => {
+  const evening = { ...trip, dates: ["2026-12-14"], hours: { from: "18:30", to: "20:00" } };
+
+  it("stops after 2 repair rounds with a repair-limit warning", async () => {
+    const { agent, requests } = setup([scored, noChange, noChange, noChange]);
+    const proposal = await agent.propose(evening);
+    const result = await agent.schedule(evening, proposal, { pinned: [], removed: [] });
+    if (!result.ok) throw new Error("expected a draft");
+    expect(result.draft.warning).toMatchObject({ code: "repair-limit" });
+    expect(result.draft.violations.map((v) => v.code)).toEqual(["empty-day"]);
+    expect(result.draft.run.repairRounds).toBe(2);
+    expect(result.draft.run.rounds).toHaveLength(3);
+    expect(requests).toHaveLength(3);
+    expect(requests.map((r) => r.timeoutMs)).toEqual([90000, 89000, 88000]);
+  });
+
+  it("never makes more than 12 tool calls", async () => {
+    const crowd = {
+      ...trip,
+      members: Array.from({ length: 9 }, (_, i) => ({ id: `u-${i}`, capVnd: null })),
+      interests: {},
+    };
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose(crowd);
+    expect(proposal.run.toolCalls).toHaveLength(11);
+    const result = await agent.schedule(crowd, proposal, { pinned: [], removed: [] });
+    if (!result.ok) throw new Error("expected a draft");
+    expect(result.draft.warning).toMatchObject({ code: "tool-limit" });
+    expect(result.draft.run.toolCalls).toHaveLength(12);
+    expect(result.draft.run.toolCalls.at(-1)?.tool).toBe("compute_cost");
+  });
+
+  it("stops past 90 seconds with a time-limit warning", async () => {
+    const { agent } = setup([scored], 95);
+    const proposal = await agent.propose(trip);
+    expect(proposal.warning).toMatchObject({ code: "time-limit" });
+    expect(proposal.run.seconds).toBe(95);
+    const result = await agent.schedule(trip, proposal, { pinned: [], removed: [] });
+    expect(result.ok && result.draft.warning).toMatchObject({ code: "time-limit" });
+    expect(result.ok && result.draft.run.toolCalls).toHaveLength(4);
+  });
+
+  it("counts the time of both phases, not the time between them", async () => {
+    const { agent, wait } = setup([scored, noChange, noChange], 40);
+    const proposal = await agent.propose(evening);
+    wait(600);
+    const result = await agent.schedule(evening, proposal, { pinned: [], removed: [] });
+    expect(result.ok && result.draft.warning).toMatchObject({ code: "time-limit" });
+    expect(result.ok && result.draft.run.seconds).toBe(120);
+  });
+});
