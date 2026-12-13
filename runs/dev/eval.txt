@@ -1,0 +1,37 @@
+AI Travel Planner eval · data ./data · AI Travel Planner shared data (product owners)
+requests ./travel-eval/dev-set/requests.jsonl · plans ./runs/dev/plans.jsonl · tool log ./runs/dev/tool-log.jsonl · cap reading: lowest
+
+12 requests, 12 plans read
+
+Plans
+  request      stops calls  seconds violations  cost per person, from the data
+  d01              5     5      5.7          0  me 20,000
+  d02              5     5      7.7          0  me 135,000
+  d03              5     7        4          0  m1 115,000, m2 115,000, m3 115,000
+  d04              9     9      6.4          0  m1 330,000, m2 330,000, m3 330,000, m4 330,000
+  d05              4     5      3.6          0  me 470,000
+  d06              5     6      8.6          0  m1 24,000, m2 24,000
+  d07              4     4      6.2          0  me 35,000
+  d08              5     9      7.9          0  m1 0, m2 0, m3 0, m4 0, m5 0
+  d09              5     5        7          0  me 68,000
+  d10             10     6      3.9          0  me 50,000
+  d11              4     6      5.7          0  m1 893,000, m2 893,000
+  d12              4     5      6.5          0  me 0
+
+Violations (0)
+
+Tool calls with the wrong structure (0 of 72)
+
+The bar
+  plans over a cap or the group total  0                  ok    (target = 0)
+  plans with any violation             0                  ok    (target = 0)
+  tool calls with correct structure    100.0% (72/72)     ok    (target >= 80.0%)
+  time for one plan, p90               7.9 s              ok    (target < 60 s)
+  slowest plan                         8.6 s              ok    (target <= 90 s)
+  most tool calls in a plan            9                  ok    (target <= 12)
+
+Not scored here
+  time to a saved schedule against doing it by hand: you measure and report this in PA#5
+  fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+
+PASS
