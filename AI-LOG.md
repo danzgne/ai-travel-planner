@@ -144,6 +144,24 @@ Changed: nothing.
 Rejected: nothing.
 By hand: nothing.
 
+## 2026-12-13: the version 2 validator and pricing (part A, step 1)
+
+Tool: Claude Code (Claude Opus 5.5 wrote the plan and reviewed the diff; a Claude Sonnet 5.5 subagent wrote the tests and the code).
+Asked for: `apps/api/src/rules/` with `priceStops` and `validatePlan`, typed as `PriceStops` and `ValidatePlan` in `shared/types.ts`, one test per code of section 7 of `post-plans-save.md`, tests committed before the code, then a check against `eval.mjs`.
+Kept: pricing from menu items only (`ticket_price_vnd` never added, as `eval.mjs` reads the shared data) and the lowest cap in the group as every member's limit (eval's default `lowest` reading); the 13 rules with exact `{ code, pointer }` assertions, including a stop in a midday break, a stop ending at closing time, a place open until `26:00`, a gap equal to the travel time, 60% rain and a stop ending at 13:00. Five plans over `data/` for dev-set requests (one valid, one closed stop, one short gap, one invented item, one member over the lowest cap) were scored with both `eval.mjs` and `validatePlan`: the same rules in every case.
+Changed: the first `no-item` code reported one violation per member; the test expects one per stop, so the code was fixed, not the test. Two test expectations were corrected in the test commits before any code existed.
+Rejected: reusing the version 1 validator in `apps/api/src/plans/`; it reads the old plan shape and lacks `outside-request`, `not-candidate`, `no-item`, `empty-day` and the travel time from the starting point. Track C removes it with `/v1`.
+By hand: nothing yet. Open from review: a stop at an unknown place is not checked for unknown members (the plan is refused anyway for `unknown-place`).
+
+## 2026-12-13: place search, `GET /v2/places` (part A, step 2)
+
+Tool: Claude Code (Claude Opus 5.5 planned and reviewed; a Claude Sonnet 5.5 subagent wrote the contract, the tests and the code).
+Asked for: `docs/contract/get-places.md` first, then tests, then `apps/api/src/places/`: search by type, district, setting, weekday and time, and price level, and a detail page with hours, images and the menu.
+Kept: the contract, tests run red before the code (13 failing), `searchPlaces` with an optional `candidatesOnly` for track B's `search_places` tool, so a place with no hours, ticket price or menu is never offered to the agent, and `candidate: false` on such places in search results. "Open at" uses the weekday's opening periods, so a time inside a midday break excludes a place, and a place open until `26:00` is found at 01:00 the next day. Bad parameters give `400 validation` naming each one (`/query/time`).
+Changed: the first contract showed raw `"26:00"` in a place's hours, but the data module already splits hours at midnight, so the contract was corrected in its own commit. A `const searchPlaces: SearchPlaces` annotation hid the optional parameter; it is a plain function checked with `satisfies SearchPlaces`. The code commit also added a typed accessor and `?.` to the contract test for lint and `tsc`; no assertion changed (`git show 2123248 -- apps/api/test`).
+Rejected: passing the dataset through the plan-save dependencies; it goes in `AppOptions.data`, so `createApp()` without options still works for the other tracks' tests.
+By hand: nothing.
+
 ## 2026-12-13: deployment skeleton (part A, step 3)
 
 Tool: Claude Code (Claude Opus 5.5 planned and reviewed; a Claude Haiku 5.5 subagent wrote the files).
