@@ -98,6 +98,28 @@ describe("agent.propose", () => {
     expect(proposal.run.toolCalls.map((c) => c.tool)).not.toContain("get_weather");
   });
 
+  it("lets the model score only the shortlist's place ids", async () => {
+    const { agent, requests } = setup([scored]);
+    await agent.propose(trip);
+    expect(requests[0]?.schema).toMatchObject({
+      properties: {
+        places: { items: { properties: { place: { type: "string", enum: ["a", "b"] } } } },
+      },
+    });
+  });
+
+  it("falls back to the shortlist by interest fit when the reply has no usable place", async () => {
+    const madeUp = { places: [{ place: "zz", score: 9, reason: "Made up.", slot: "evening" }] };
+    const { agent } = setup([madeUp]);
+    const proposal = await agent.propose(trip);
+    expect(proposal.places).toEqual([
+      { place: "a", score: 0, reason: "Matches history.", slot: "morning" },
+      { place: "b", score: 0, reason: "Matches nature.", slot: "morning" },
+    ]);
+    const result = await agent.schedule(trip, proposal, { pinned: [], removed: [] });
+    expect(result.ok && result.draft.stops.map((s) => s.place)).toEqual(["a", "b"]);
+  });
+
   it("rejects a reply that is not JSON or has the wrong shape", async () => {
     await expect(setup(["{oops"]).agent.propose(trip)).rejects.toThrow(/not JSON/);
     await expect(setup([{ places: [{ place: "a" }] }]).agent.propose(trip)).rejects.toThrow(
