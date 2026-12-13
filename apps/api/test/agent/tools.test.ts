@@ -61,3 +61,22 @@ describe("get_menu", () => {
     expect(error("get_menu", { place: "p999" })).toMatch(/unknown place "p999"/);
   });
 });
+
+describe("get_travel_time", () => {
+  it("returns the motorbike minutes between two places", () => {
+    expect(value("get_travel_time", { from: "s", to: "a" })).toEqual({
+      from: "s",
+      to: "a",
+      minutes: 30,
+    });
+  });
+
+  it("returns null minutes when there is no route", () => {
+    expect(value("get_travel_time", { from: "s", to: "b" })).toMatchObject({ minutes: null });
+  });
+
+  it("refuses an unknown place on either end", () => {
+    expect(error("get_travel_time", { from: "s", to: "zz" })).toMatch(/unknown place "zz"/);
+    expect(error("get_travel_time", { from: "zz", to: "a" })).toMatch(/unknown place "zz"/);
+  });
+});
