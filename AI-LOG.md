@@ -152,3 +152,12 @@ Kept: the contract, tests run red before the code (13 failing), `searchPlaces` w
 Changed: the first contract showed raw `"26:00"` in a place's hours, but the data module already splits hours at midnight, so the contract was corrected in its own commit. A `const searchPlaces: SearchPlaces` annotation hid the optional parameter; it is a plain function checked with `satisfies SearchPlaces`. The code commit also added a typed accessor and `?.` to the contract test for lint and `tsc`; no assertion changed (`git show 2123248 -- apps/api/test`).
 Rejected: passing the dataset through the plan-save dependencies; it goes in `AppOptions.data`, so `createApp()` without options still works for the other tracks' tests.
 By hand: nothing.
+
+## 2026-12-13: search and place detail pages (part A, step 4)
+
+Tool: Claude Code (Claude Opus 5.5 planned and reviewed, and checked the pages in a browser; a Claude Sonnet 5.5 subagent wrote them).
+Asked for: a search page with every filter of `GET /v2/places` kept in the URL, and a detail page with hours, the menu, photos with their credits and a map, with no new dependency.
+Kept: `apps/web/src/api.ts` (calls `/v2` only, sends the token, throws the problem `type`), the search page, and the detail page with an OpenStreetMap embed and photos from Wikimedia Commons through `Special:FilePath`, since the image files are not in `data/`. Checked in a browser: museums open on Tuesday at 12:00 leave out p002, whose hours are 08:00-11:30 and 13:00-17:00; its detail page shows the menu in VND, two credited photos and the map. `grep -r "sk-ant" apps/web/dist` finds nothing.
+Changed: review found the district filter was free text, so a search needed the exact string ("Thủ Đức (Quận 9)"); it is now a list of the 20 districts in the data.
+Rejected: importing `data/places.json` into the web bundle to build the district list; the list is a constant.
+By hand: nothing.
