@@ -208,3 +208,19 @@ describe("compute_cost", () => {
     ).toMatch(/qty/);
   });
 });
+
+describe("validate_plan", () => {
+  it("returns no violations for a plan that keeps every rule", () => {
+    const stops = [stopAt("a", "09:00", "10:00", [{ item: "a-t" }])];
+    expect(value("validate_plan", { stops })).toEqual({ violations: [] });
+  });
+
+  it("returns the validator's violations, naming members by alias", () => {
+    const stops = [stopAt("a", "12:00", "12:30", [{ item: "a-t", for: ["member_1"] }])];
+    const { violations } = value("validate_plan", { stops }) as {
+      violations: { code: string; detail: string }[];
+    };
+    expect(violations.map((v) => v.code)).toEqual(expect.arrayContaining(["closed", "no-item"]));
+    expect(violations.find((v) => v.code === "no-item")?.detail).toMatch(/member_2/);
+  });
+});
