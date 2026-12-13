@@ -80,3 +80,40 @@ describe("get_travel_time", () => {
     expect(error("get_travel_time", { from: "zz", to: "a" })).toMatch(/unknown place "zz"/);
   });
 });
+
+describe("get_weather", () => {
+  it("returns the chance of rain for each hour of a date", () => {
+    const day = value("get_weather", { date: "2026-12-15" }) as { rainByHour: number[] };
+    expect(day).toMatchObject({ date: "2026-12-15", forecast: true });
+    expect(day.rainByHour).toHaveLength(24);
+    expect(day.rainByHour[10]).toBe(61);
+  });
+
+  it("returns one hour when asked for one", () => {
+    expect(value("get_weather", { date: "2026-12-15", hour: 10 })).toEqual({
+      date: "2026-12-15",
+      hour: 10,
+      forecast: true,
+      rain: 61,
+    });
+  });
+
+  it("has no forecast past asOf + 6, even when the file has the date", () => {
+    expect(value("get_weather", { date: "2026-12-21" })).toEqual({
+      date: "2026-12-21",
+      forecast: false,
+    });
+  });
+
+  it("has no forecast inside the window for a date the file lacks", () => {
+    expect(value("get_weather", { date: "2026-12-16" })).toEqual({
+      date: "2026-12-16",
+      forecast: false,
+    });
+  });
+
+  it("refuses an hour outside 0-23 and a date that does not exist", () => {
+    expect(error("get_weather", { date: "2026-12-15", hour: 24 })).toMatch(/hour/);
+    expect(error("get_weather", { date: "2026-02-31" })).toMatch(/date/);
+  });
+});
