@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "agent:run": "node --env-file-if-exists=.env apps/api/src/cli/run-requests.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
