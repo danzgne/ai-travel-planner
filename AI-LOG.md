@@ -179,3 +179,12 @@ Kept: `apps/web/src/api.ts` (calls `/v2` only, sends the token, throws the probl
 Changed: review found the district filter was free text, so a search needed the exact string ("Thủ Đức (Quận 9)"); it is now a list of the 20 districts in the data.
 Rejected: importing `data/places.json` into the web bundle to build the district list; the list is a constant.
 By hand: nothing.
+
+## 2026-12-14: the seven agent tools (part B, steps 1 and 3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the agent's seven tools in `apps/api/src/agent/`, with arguments checked like the eval's tool table, and members hidden from the model.
+Kept: `aliasMembers`, which gives the model `member_1..n` and keeps the user ids in code, so `get_profile` with a real user id reads nothing and the validator's messages name aliases only. `runTool` checks arguments with zod (missing, extra or wrongly typed arguments, and arguments that were not JSON, come back as an error, not a throw). `search_places` returns candidates only, through part A's `searchPlaces`. `get_weather` has no forecast past `asOf` + 6, as the eval reads it. `compute_cost` and `validate_plan` call part A's `priceStops` and `validatePlan`, filling in `qty` 1 and `for` everyone as the plan format does. Each tool has a test commit, run red, before its code commit. Tried on `data/`: p001 to p002 is 8 minutes, rain at 16:00 on 2026-12-14 is 59%.
+Changed: `memberId` was first a method, which `@typescript-eslint/unbound-method` flagged where the test destructures it; it is now a function property. The runner's test for arguments that were not JSON first called `get_menu`, which did not exist yet at the runner's commit; it calls `get_profile`.
+Rejected: only the four tools that do not need part A. Part A's validator, pricing and search were already on `main`.
+By hand: nothing.
