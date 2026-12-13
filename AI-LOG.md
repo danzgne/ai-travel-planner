@@ -188,3 +188,12 @@ Kept: `aliasMembers`, which gives the model `member_1..n` and keeps the user ids
 Changed: `memberId` was first a method, which `@typescript-eslint/unbound-method` flagged where the test destructures it; it is now a function property. The runner's test for arguments that were not JSON first called `get_menu`, which did not exist yet at the runner's commit; it calls `get_profile`.
 Rejected: only the four tools that do not need part A. Part A's validator, pricing and search were already on `main`.
 By hand: nothing.
+
+## 2026-12-14: the agent loop and its three limits (part B, step 2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fallback agent of brief section 5, with the 12 tool calls, 2 repair rounds and 90 seconds limits, tested with a fake model and a fake clock.
+Kept: `propose` calls `get_weather`, `get_profile` and `search_places` in a fixed order, shortlists up to 20 places in code (open on a requested date, affordable, not outdoor on an all-day rain, not the starting point) and has the model score them; ids the model invents are dropped. `schedule` places pins first, then the best score, inside opening periods, travel times, dry hours and the lowest cap, with the cheapest ticket for everyone, then runs `compute_cost` and `validate_plan`, and asks the model to remove or add places while a rule breaks. At a limit it stops and returns the draft with the fewest violations and a `warning`. The time counts both phases but not the wait between them, and each model call gets the time left as its timeout. Tried with a scripted model on the 12 dev set requests: `eval.mjs` gives PASS, 0 violations, 72 of 72 tool calls with the correct structure, at most 9 calls in a plan. This shows the schedule keeps the rules, not how well a real model scores.
+Changed: one `search_places` call per run instead of one per date, and no `get_weather` for a date outside the forecast window, so a 2-day trip for 5 people uses 10 calls before any repair instead of 12. A first test removed the only place the plan could use, which would have sent the agent into a repair round the fake model had no reply for; it now removes a place the plan can do without.
+Rejected: nothing.
+By hand: nothing.
