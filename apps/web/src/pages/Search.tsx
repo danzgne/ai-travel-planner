@@ -25,6 +25,28 @@ const CATEGORIES = [
   "cafe",
   "nightlife",
 ];
+const DISTRICTS = [
+  "Bình Tân",
+  "Bình Thạnh",
+  "Cần Giờ",
+  "Củ Chi",
+  "Gò Vấp",
+  "Phú Nhuận",
+  "Quận 1",
+  "Quận 10",
+  "Quận 11",
+  "Quận 3",
+  "Quận 4",
+  "Quận 5",
+  "Quận 6",
+  "Quận 7",
+  "Quận 8",
+  "Tân Bình",
+  "Tân Phú",
+  "Thủ Đức",
+  "Thủ Đức (Quận 2)",
+  "Thủ Đức (Quận 9)",
+];
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const FIELDS = ["type", "district", "setting", "day", "time", "priceLevel"];
 
@@ -82,7 +104,14 @@ export function Search() {
         </label>
         <label>
           District
-          <input name="district" defaultValue={get("district")} placeholder="Quận 1" />
+          <select name="district" defaultValue={get("district")}>
+            <option value="">Any</option>
+            {DISTRICTS.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Setting
