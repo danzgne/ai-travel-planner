@@ -18,14 +18,22 @@ const data = datasetOf(
 );
 const app = createApp(undefined, { data });
 
+type Body = {
+  type: string;
+  places: { id: string; image: unknown; candidate: boolean }[];
+  errors: { pointer: string }[];
+  hours: Record<string, string[][]> | null;
+};
+const bodyOf = (res: { body: unknown }) => res.body as Body;
+
 describe("GET /v2/places", () => {
   it("returns summaries sorted by id", async () => {
     const res = await request(app).get("/v2/places");
 
     expect(res.status).toBe(200);
     expect(res.type).toBe("application/json");
-    expect(res.body.places.map((p: { id: string }) => p.id)).toEqual(["p1", "p2"]);
-    expect(res.body.places[1]).toEqual({
+    expect(bodyOf(res).places.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(bodyOf(res).places[1]).toEqual({
       id: "p2",
       name: "Place p2",
       nameEn: "Two",
@@ -45,15 +53,15 @@ describe("GET /v2/places", () => {
       },
       candidate: true,
     });
-    expect(res.body.places[0].image).toBeNull();
-    expect(res.body.places[0].candidate).toBe(false);
+    expect(bodyOf(res).places[0]?.image).toBeNull();
+    expect(bodyOf(res).places[0]?.candidate).toBe(false);
   });
 
   it("filters and ANDs the parameters", async () => {
     const res = await request(app)
       .get("/v2/places")
       .query({ district: "Quận 3", setting: "outdoor" });
-    expect(res.body.places.map((p: { id: string }) => p.id)).toEqual(["p2"]);
+    expect(bodyOf(res).places.map((p) => p.id)).toEqual(["p2"]);
 
     const none = await request(app).get("/v2/places").query({ district: "Quận 3", type: "cafe" });
     expect(none.status).toBe(200);
@@ -62,9 +70,9 @@ describe("GET /v2/places", () => {
 
   it("filters by day and time", async () => {
     const open = await request(app).get("/v2/places?day=mon&time=09:00");
-    expect(open.body.places.map((p: { id: string }) => p.id)).toEqual(["p2"]);
+    expect(bodyOf(open).places.map((p) => p.id)).toEqual(["p2"]);
     const closed = await request(app).get("/v2/places?day=mon&time=17:00");
-    expect(closed.body.places).toEqual([]);
+    expect(bodyOf(closed).places).toEqual([]);
   });
 
   it.each([
@@ -80,13 +88,13 @@ describe("GET /v2/places", () => {
 
     expect(res.status).toBe(400);
     expect(res.type).toBe("application/problem+json");
-    expect(res.body.type).toBe("https://ai-travel-planner.example/problems/validation");
-    expect(res.body.errors.map((e: { pointer: string }) => e.pointer)).toContain(pointer);
+    expect(bodyOf(res).type).toBe("https://ai-travel-planner.example/problems/validation");
+    expect(bodyOf(res).errors.map((e) => e.pointer)).toContain(pointer);
   });
 
   it("lists every broken parameter", async () => {
     const res = await request(app).get("/v2/places?priceLevel=9&setting=x");
-    expect(res.body.errors).toHaveLength(2);
+    expect(bodyOf(res).errors).toHaveLength(2);
   });
 });
 
@@ -106,13 +114,13 @@ describe("GET /v2/places/{placeId}", () => {
       menu: [{ id: "p2-m1", name: "Item p2-m1", kind: "ticket", priceVnd: 50000 }],
       images: [{ file: "p2.jpg", author: "A", license: "CC0", licenseUrl: null }],
     });
-    expect(res.body.hours.mon).toEqual([["08:00", "17:00"]]);
-    expect(res.body.hours.tue).toEqual([]);
+    expect(bodyOf(res).hours?.mon).toEqual([["08:00", "17:00"]]);
+    expect(bodyOf(res).hours?.tue).toEqual([]);
   });
 
   it("returns hours null when unknown", async () => {
     const res = await request(app).get("/v2/places/p1");
-    expect(res.body.hours).toBeNull();
+    expect(bodyOf(res).hours).toBeNull();
   });
 
   it("404 not-found for an unknown id", async () => {
@@ -120,6 +128,6 @@ describe("GET /v2/places/{placeId}", () => {
 
     expect(res.status).toBe(404);
     expect(res.type).toBe("application/problem+json");
-    expect(res.body.type).toBe("https://ai-travel-planner.example/problems/not-found");
+    expect(bodyOf(res).type).toBe("https://ai-travel-planner.example/problems/not-found");
   });
 });
