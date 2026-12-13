@@ -57,3 +57,10 @@ To run it as it is deployed, build the web app and start the API, which then ser
 npm run build
 npm start --workspace @ai-travel-planner/api
 ```
+
+## Deploy
+
+- Render runs the app as a web service from `render.yaml` (New, then Blueprint, then this repo).
+- In the Render dashboard, set `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `DATABASE_URL` (Neon Postgres). Never put them in the repo or in a `VITE_` variable.
+- The health check is `/health`.
+- The `Ping deployment` workflow calls `$DEPLOY_URL/health` every 10 minutes so the free instance does not sleep. Set the repository variable `DEPLOY_URL` to the Render URL.

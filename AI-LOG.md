@@ -161,3 +161,12 @@ Kept: the contract, tests run red before the code (13 failing), `searchPlaces` w
 Changed: the first contract showed raw `"26:00"` in a place's hours, but the data module already splits hours at midnight, so the contract was corrected in its own commit. A `const searchPlaces: SearchPlaces` annotation hid the optional parameter; it is a plain function checked with `satisfies SearchPlaces`. The code commit also added a typed accessor and `?.` to the contract test for lint and `tsc`; no assertion changed (`git show 2123248 -- apps/api/test`).
 Rejected: passing the dataset through the plan-save dependencies; it goes in `AppOptions.data`, so `createApp()` without options still works for the other tracks' tests.
 By hand: nothing.
+
+## 2026-12-13: deployment skeleton (part A, step 3)
+
+Tool: Claude Code (Claude Opus 5.5 planned and reviewed; a Claude Haiku 5.5 subagent wrote the files).
+Asked for: `render.yaml` for a Render web service, a workflow that pings `/health` so the free instance does not sleep, `DATABASE_URL` in `.env.example`, and a Deploy section in the README.
+Kept: `render.yaml` (build `npm ci && npm run build`, start the API, which serves the built web app, health check `/health`, `NODE_VERSION` 24; `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `DATABASE_URL` are `sync: false`, so they live only in the Render dashboard), and `.github/workflows/ping.yml` every 10 minutes.
+Changed: review found that the first `ping.yml` would fail every 10 minutes until the repository variable `DEPLOY_URL` is set; the job now runs only when it is set.
+Rejected: nothing.
+By hand: creating the Render service and the Neon database, and entering the secrets in the Render dashboard.
