@@ -1,0 +1,84 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1c1c1c;
+}
+body {
+  margin: 0;
+}
+header,
+main,
+footer {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+}
+footer {
+  font-size: 0.85rem;
+  color: #555;
+  border-top: 1px solid #ddd;
+}
+a {
+  color: #0b57a4;
+}
+:focus-visible {
+  outline: 3px solid #e07b00;
+  outline-offset: 2px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+.filters label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+}
+.results {
+  list-style: none;
+  padding: 0;
+}
+.results li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eee;
+}
+.results span {
+  display: block;
+  font-size: 0.9rem;
+  color: #555;
+}
+table {
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid #eee;
+}
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.gallery figure {
+  margin: 0;
+  max-width: 20rem;
+}
+.gallery img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #eee;
+}
+.gallery figcaption {
+  font-size: 0.8rem;
+}
+.map {
+  width: 100%;
+  height: 22rem;
+  border: 1px solid #ccc;
+}
