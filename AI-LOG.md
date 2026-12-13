@@ -143,3 +143,12 @@ Kept: `zod` 4.6.7, `pg` 8.23.1 with `@types/pg`, and `@anthropic-ai/sdk` 1.20.0 
 Changed: nothing.
 Rejected: nothing.
 By hand: nothing.
+
+## 2026-12-13: the version 2 validator and pricing (part A, step 1)
+
+Tool: Claude Code (Claude Opus 5.5 wrote the plan and reviewed the diff; a Claude Sonnet 5.5 subagent wrote the tests and the code).
+Asked for: `apps/api/src/rules/` with `priceStops` and `validatePlan`, typed as `PriceStops` and `ValidatePlan` in `shared/types.ts`, one test per code of section 7 of `post-plans-save.md`, tests committed before the code, then a check against `eval.mjs`.
+Kept: pricing from menu items only (`ticket_price_vnd` never added, as `eval.mjs` reads the shared data) and the lowest cap in the group as every member's limit (eval's default `lowest` reading); the 13 rules with exact `{ code, pointer }` assertions, including a stop in a midday break, a stop ending at closing time, a place open until `26:00`, a gap equal to the travel time, 60% rain and a stop ending at 13:00. Five plans over `data/` for dev-set requests (one valid, one closed stop, one short gap, one invented item, one member over the lowest cap) were scored with both `eval.mjs` and `validatePlan`: the same rules in every case.
+Changed: the first `no-item` code reported one violation per member; the test expects one per stop, so the code was fixed, not the test. Two test expectations were corrected in the test commits before any code existed.
+Rejected: reusing the version 1 validator in `apps/api/src/plans/`; it reads the old plan shape and lacks `outside-request`, `not-candidate`, `no-item`, `empty-day` and the travel time from the starting point. Track C removes it with `/v1`.
+By hand: nothing yet. Open from review: a stop at an unknown place is not checked for unknown members (the plan is refused anyway for `unknown-place`).
