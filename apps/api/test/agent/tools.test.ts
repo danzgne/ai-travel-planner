@@ -41,3 +41,23 @@ describe("get_profile", () => {
     expect(error("get_profile", { member: "member_1", group: "g1" })).toMatch(/group/);
   });
 });
+
+describe("get_menu", () => {
+  it("lists the items of a place with their prices", () => {
+    expect(value("get_menu", { place: "a" })).toEqual({
+      place: "a",
+      items: [
+        { id: "a-t", name: "Item a-t", kind: "ticket", priceVnd: 40000 },
+        { id: "a-m", name: "Item a-m", kind: "food", priceVnd: 30000 },
+      ],
+    });
+  });
+
+  it("returns an empty list for a place with no menu", () => {
+    expect(value("get_menu", { place: "f" })).toEqual({ place: "f", items: [] });
+  });
+
+  it("refuses an unknown place", () => {
+    expect(error("get_menu", { place: "p999" })).toMatch(/unknown place "p999"/);
+  });
+});
