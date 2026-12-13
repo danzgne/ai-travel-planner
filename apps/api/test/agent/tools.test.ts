@@ -117,3 +117,52 @@ describe("get_weather", () => {
     expect(error("get_weather", { date: "2026-02-31" })).toMatch(/date/);
   });
 });
+
+describe("search_places", () => {
+  const ids = (args: unknown) =>
+    (value("search_places", args) as { places: { id: string }[] }).places.map((p) => p.id);
+
+  it("returns candidates only: places with hours and a menu", () => {
+    expect(ids({})).toEqual(["a", "b", "s"]);
+  });
+
+  it("filters by type, district, setting and price level", () => {
+    expect(ids({ type: "park" })).toEqual(["b"]);
+    expect(ids({ district: "Quận 3" })).toEqual(["b"]);
+    expect(ids({ setting: "indoor" })).toEqual(["a", "s"]);
+    expect(ids({ priceLevel: 2 })).toEqual(["b"]);
+  });
+
+  it("keeps places open at a time on the weekday of the date", () => {
+    expect(ids({ date: "2026-12-15", time: "12:00" })).toEqual(["b", "s"]);
+    expect(ids({ date: "2026-12-14", time: "09:00" })).toEqual(["a", "s"]);
+  });
+
+  it("keeps places open at some point of the date, with that day's hours", () => {
+    const found = value("search_places", { date: "2026-12-14" }) as {
+      places: { id: string; open: string[] }[];
+    };
+    expect(found.places.map((p) => p.id)).toEqual(["a", "s"]);
+    expect(found.places[0]?.open).toEqual(["08:00-17:00"]);
+  });
+
+  it("describes a place for scoring, without its menu", () => {
+    const [b] = (value("search_places", { type: "park" }) as { places: unknown[] }).places;
+    expect(b).toEqual({
+      id: "b",
+      name: "Place b",
+      category: "park",
+      district: "Quận 3",
+      setting: "outdoor",
+      priceLevel: 2,
+      typicalDurationMin: 60,
+      interests: ["nature"],
+    });
+  });
+
+  it("refuses a time without a date, and a bad setting or price level", () => {
+    expect(error("search_places", { time: "09:00" })).toMatch(/time needs a date/);
+    expect(error("search_places", { setting: "both" })).toMatch(/setting/);
+    expect(error("search_places", { priceLevel: 5 })).toMatch(/priceLevel/);
+  });
+});
