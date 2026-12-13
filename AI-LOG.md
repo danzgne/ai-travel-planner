@@ -143,3 +143,12 @@ Kept: `zod` 4.6.7, `pg` 8.23.1 with `@types/pg`, and `@anthropic-ai/sdk` 1.20.0 
 Changed: nothing.
 Rejected: nothing.
 By hand: nothing.
+
+## 2026-12-13: deployment skeleton (part A, step 3)
+
+Tool: Claude Code (Claude Opus 5.5 planned and reviewed; a Claude Haiku 5.5 subagent wrote the files).
+Asked for: `render.yaml` for a Render web service, a workflow that pings `/health` so the free instance does not sleep, `DATABASE_URL` in `.env.example`, and a Deploy section in the README.
+Kept: `render.yaml` (build `npm ci && npm run build`, start the API, which serves the built web app, health check `/health`, `NODE_VERSION` 24; `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `DATABASE_URL` are `sync: false`, so they live only in the Render dashboard), and `.github/workflows/ping.yml` every 10 minutes.
+Changed: review found that the first `ping.yml` would fail every 10 minutes until the repository variable `DEPLOY_URL` is set; the job now runs only when it is set.
+Rejected: nothing.
+By hand: creating the Render service and the Neon database, and entering the secrets in the Render dashboard.
