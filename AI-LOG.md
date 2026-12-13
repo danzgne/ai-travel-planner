@@ -197,3 +197,12 @@ Kept: `propose` calls `get_weather`, `get_profile` and `search_places` in a fixe
 Changed: one `search_places` call per run instead of one per date, and no `get_weather` for a date outside the forecast window, so a 2-day trip for 5 people uses 10 calls before any repair instead of 12. A first test removed the only place the plan could use, which would have sent the agent into a repair round the fake model had no reply for; it now removes a place the plan can do without.
 Rejected: nothing.
 By hand: nothing.
+
+## 2026-12-14: the Claude model client and a limit on agent runs (part B, step 11)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the real model behind the agent's `ModelClient`, and a limit on how often one account can run the agent, since the 4 test accounts are public.
+Kept: `createAnthropicModel` calls `claude-haiku-5-5` with `messages.create`, the system text, one prompt and the agent's JSON schema as structured output (`jsonSchemaOutputFormat`, which adds `additionalProperties: false` and moves the 0 to 10 bounds into a description; zod still checks the reply). Each call gets the run's time left as its timeout and no SDK retries, so one call cannot take the run past 90 seconds. A refusal or a reply cut off at `max_tokens` is an error. `modelConfig` reads `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` and is `null` without a key. `createRateLimiter` allows a number of runs per account in a time window, says how long to wait, and does not count a refused run. Tests use a fake client; nothing here calls the paid API. Also `effort: "low"` instead of Haiku 5.5's default `medium`, since scoring a short list of places is a simple task; to revisit once a real run is measured.
+Changed: nothing.
+Rejected: the SDK's default 2 retries, which could run up to three times the timeout.
+By hand: the key in `.env`.
