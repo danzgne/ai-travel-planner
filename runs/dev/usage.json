@@ -1,0 +1,6 @@
+{
+  "model": "claude-haiku-5-5",
+  "plans": 12,
+  "inputTokens": 23220,
+  "outputTokens": 15131
+}

@@ -38,16 +38,18 @@ const REPAIR_SYSTEM =
   "A trip plan breaks some rules. Choose places to remove from the plan and places to add from " +
   "the spare list, so that it can keep every rule. Use only the place ids you are given.";
 
-const scoreReply = z.object({
-  places: z.array(
-    z.object({
-      place: z.string(),
-      score: z.number().min(0).max(10),
-      reason: z.string(),
-      slot: z.enum(["morning", "midday", "afternoon", "evening"]),
-    }),
-  ),
-});
+// The enum binds the model through structured output; parsing stays lenient so a stray id is dropped.
+const scoreReplyFor = (ids: readonly string[]) =>
+  z.object({
+    places: z.array(
+      z.object({
+        place: z.string().meta({ enum: [...ids] }),
+        score: z.number().min(0).max(10),
+        reason: z.string(),
+        slot: z.enum(["morning", "midday", "afternoon", "evening"]),
+      }),
+    ),
+  });
 const repairReply = z.object({ remove: z.array(z.string()), add: z.array(z.string()) });
 
 function warningOf(error: unknown): AgentWarning {
@@ -115,15 +117,31 @@ function scorePrompt(
 }
 
 function pickProposals(
-  reply: z.output<typeof scoreReply>,
+  reply: z.output<ReturnType<typeof scoreReplyFor>>,
   shortlist: readonly PlaceSummary[],
+  interests: ReadonlyMap<string, readonly string[]>,
 ): ProposedPlace[] {
   const known = new Set(shortlist.map((p) => p.id));
   const picked = new Map<string, ProposedPlace>();
   for (const entry of reply.places) {
     if (known.has(entry.place) && !picked.has(entry.place)) picked.set(entry.place, entry);
   }
-  return [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+  if (picked.size > 0) {
+    return [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+  }
+  const wanted = new Set([...interests.values()].flat());
+  return shortlist.slice(0, PROPOSE).map((summary) => {
+    const matched = summary.interests.filter((interest) => wanted.has(interest));
+    return {
+      place: summary.id,
+      score: 0,
+      reason:
+        matched.length > 0
+          ? `Matches ${matched.join(", ")}.`
+          : "Open on the trip's dates and within the budget.",
+      slot: "morning",
+    };
+  });
 }
 
 const asArgs = (stops: readonly Stop[]) =>
@@ -195,11 +213,11 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
         const shortlist = shortlistOf(aliased, data, found.places, interests, rain);
         if (shortlist.length > 0) {
           const reply = await runner.ask(
-            scoreReply,
+            scoreReplyFor(shortlist.map((p) => p.id)),
             SCORE_SYSTEM,
             scorePrompt(aliased, interests, shortlist),
           );
-          places = pickProposals(reply, shortlist);
+          places = pickProposals(reply, shortlist, interests);
         }
       } catch (error) {
         warning = warningOf(error);

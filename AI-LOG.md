@@ -215,3 +215,12 @@ Kept: `tripFromEvalRequest` reads an eval request (an individual budget becomes 
 Changed: nothing.
 Rejected: writing an empty plan for a failed request, which would turn a crash into a plan that only looks valid.
 By hand: nothing.
+
+## 2026-12-14: the first real run on the dev set, and a fix for an empty proposal (part B, step 18)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: run the agent with `claude-haiku-5-5` on the 12 dev requests, score it with `eval.mjs`, and fix what fails.
+Kept: the first run failed one request. `d02` came back with 0 stops (`EMPTY_DAY`): its tool log showed the very first `compute_cost` already had no stops, so the model's score reply had no place id from the shortlist. Two changes, with tests first: the score schema now lists the shortlist's ids as an `enum`, so structured output keeps the model to them (parsing still drops a stray id instead of failing the run); and a reply with no usable place falls back to the shortlist ranked by interest fit, so a proposal is never empty. The rerun passed: 12 of 12 plans with no violation, 72 of 72 tool calls with the correct structure, 7.9 s at p90, about $0.0008 a plan. The run, its eval report and the token totals are in `runs/dev`.
+Changed: the local paths in `runs/dev/eval.txt` are made relative to the repo root before committing; nothing else in the report.
+Rejected: rerunning `d02` alone from a scratch script to see the model's reply, since AGENTS.md forbids calling the paid API from a script; the tool log was enough to find the cause.
+By hand: approving each real run.

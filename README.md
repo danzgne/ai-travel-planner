@@ -58,6 +58,18 @@ npm run build
 npm start --workspace @ai-travel-planner/api
 ```
 
+## Run the agent on the dev set
+
+```bash
+npm run agent:run -- --data data --requests travel-eval/dev-set/requests.jsonl --out runs/dev
+cd travel-eval && node eval.mjs --data ../data --requests dev-set/requests.jsonl \
+  --plans ../runs/dev/plans.jsonl --tools ../runs/dev/tool-log.jsonl
+```
+
+The first command calls the real model, so it needs the key in `.env` and costs money. It writes `plans.jsonl`, `tool-log.jsonl` and `usage.json` (token totals) to `runs/dev`.
+
+The committed run in [`runs/dev`](runs/dev) passes the eval ([`eval.txt`](runs/dev/eval.txt)): 12 of 12 plans with no violation, 72 of 72 tool calls with the correct structure, 7.9 s at p90, 8.6 s for the slowest plan and at most 9 tool calls in a plan. It used 23,220 input and 15,131 output tokens of `claude-haiku-5-5`, about $0.0099 at $0.10 and $0.50 per million tokens, so **one plan costs about $0.0008**.
+
 ## Deploy
 
 - Render runs the app as a web service from `render.yaml` (New, then Blueprint, then this repo).
