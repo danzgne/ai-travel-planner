@@ -166,3 +166,45 @@ describe("search_places", () => {
     expect(error("search_places", { priceLevel: 5 })).toMatch(/priceLevel/);
   });
 });
+
+const stopAt = (place: string, start: string, end: string, items: unknown[]) => ({
+  date: "2026-12-15",
+  place,
+  start,
+  end,
+  items,
+});
+
+describe("compute_cost", () => {
+  it("prices items per member, defaulting qty to 1 and for to everyone", () => {
+    const stops = [
+      stopAt("a", "09:00", "10:00", [{ item: "a-t" }, { item: "a-m", qty: 2, for: ["member_1"] }]),
+    ];
+    expect(value("compute_cost", { stops })).toEqual({
+      budgetVnd: 500000,
+      totalVnd: 140000,
+      members: [
+        { member: "member_1", spentVnd: 100000, limitVnd: 50000 },
+        { member: "member_2", spentVnd: 40000, limitVnd: 50000 },
+      ],
+    });
+  });
+
+  it("refuses an unknown item or member", () => {
+    expect(
+      error("compute_cost", { stops: [stopAt("a", "09:00", "10:00", [{ item: "x" }])] }),
+    ).toMatch(/unknown item "x"/);
+    const outsider = [stopAt("a", "09:00", "10:00", [{ item: "a-t", for: ["u-42"] }])];
+    expect(error("compute_cost", { stops: outsider })).toMatch(/unknown member "u-42"/);
+  });
+
+  it("refuses stops in the wrong shape", () => {
+    expect(error("compute_cost", { stops: [stopAt("a", "10:00", "09:00", [])] })).toMatch(/start/);
+    expect(error("compute_cost", { stops: [stopAt("a", "9am", "10:00", [])] })).toMatch(/HH:MM/);
+    const twice = [stopAt("a", "09:00", "10:00", [{ item: "a-t", for: ["member_1", "member_1"] }])];
+    expect(error("compute_cost", { stops: twice })).toMatch(/twice/);
+    expect(
+      error("compute_cost", { stops: [stopAt("a", "09:00", "10:00", [{ item: "a-t", qty: 0 }])] }),
+    ).toMatch(/qty/);
+  });
+});
