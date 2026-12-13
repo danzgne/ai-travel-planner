@@ -3,11 +3,12 @@ import { getMenu } from "./get-menu.ts";
 import { getProfile } from "./get-profile.ts";
 import { getTravelTime } from "./get-travel-time.ts";
 import { getWeather } from "./get-weather.ts";
+import { searchPlaces } from "./search-places.ts";
 
 export type { ToolContext, ToolResult } from "./define.ts";
 
 const TOOLS = new Map<string, Tool>(
-  [getProfile, getMenu, getTravelTime, getWeather].map((tool) => [tool.name, tool]),
+  [getProfile, searchPlaces, getMenu, getTravelTime, getWeather].map((tool) => [tool.name, tool]),
 );
 
 export function runTool(ctx: ToolContext, tool: string, args: unknown): ToolResult {
