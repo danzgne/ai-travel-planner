@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ai-travel-planner
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start --workspace @ai-travel-planner/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
