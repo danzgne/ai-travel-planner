@@ -206,3 +206,12 @@ Kept: `createAnthropicModel` calls `claude-haiku-5-5` with `messages.create`, th
 Changed: nothing.
 Rejected: the SDK's default 2 retries, which could run up to three times the timeout.
 By hand: the key in `.env`.
+
+## 2026-12-14: a CLI that runs the agent on eval requests (part B, step 12)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a command that runs the agent on a requests file and writes the `plans.jsonl` and `tool-log.jsonl` that `travel-eval/eval.mjs` reads.
+Kept: `tripFromEvalRequest` reads an eval request (an individual budget becomes one member `me`, a group cap only where one is given). `planRequest` proposes, schedules with nothing pinned or removed, and builds the eval plan; `perPersonCost` comes from our own `priceStops`, never from the model. A request that fails (a model error, a pin that cannot be placed) gets no plan, so the eval reports it as `MISSING_PLAN` instead of hiding it. `npm run agent:run -- --data <dir> --requests <file> --out <dir>` also writes `usage.json` with the token totals. Tests use a fake agent. With a scripted fake model on the 12 dev requests, the eval gave PASS: 0 violations, 72/72 tool calls with the correct structure, at most 9 calls in a plan.
+Changed: nothing.
+Rejected: writing an empty plan for a failed request, which would turn a crash into a plan that only looks valid.
+By hand: nothing.
