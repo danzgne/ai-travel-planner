@@ -6,7 +6,7 @@ import { priceStops, validatePlan } from "../rules/index.ts";
 import type { Spending, Stop, Violation } from "../shared/types.ts";
 import type { Store } from "../store/types.ts";
 import { tripRequestOf } from "../trips/trip-request.ts";
-import { visiblePlan } from "./access.ts";
+import { MAX_REVISION, visiblePlan } from "./access.ts";
 import { planView } from "./view.ts";
 
 const RETRY_AFTER_SECONDS = 30;
@@ -32,8 +32,15 @@ export function savePlan(
     const body = await readJsonObject(req, res);
     if (!body) return;
     const { revision } = body;
-    if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) {
-      return sendIssues(res, [{ path: ["revision"], message: "Use a whole number, at least 1." }]);
+    if (
+      typeof revision !== "number" ||
+      !Number.isInteger(revision) ||
+      revision < 1 ||
+      revision > MAX_REVISION
+    ) {
+      return sendIssues(res, [
+        { path: ["revision"], message: "Use a whole number from 1 to 2147483647." },
+      ]);
     }
     const stored = await store.savedResponse(plan.id, revision);
     if (stored) return replay(res, stored);

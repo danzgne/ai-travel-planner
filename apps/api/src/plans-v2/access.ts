@@ -1,6 +1,9 @@
 import { isUuid } from "../ids.ts";
 import type { Store, StoredPlan, StoredTrip } from "../store/types.ts";
 
+/** The largest `revision` a request may carry: a Postgres integer. */
+export const MAX_REVISION = 2_147_483_647;
+
 /**
  * The plan and its trip when `userId` can see the plan (`post-plans-save.md` section 2): its author,
  * or a member of its trip once it has been saved. Otherwise undefined, whatever the reason.

@@ -10,7 +10,7 @@ import { priceStops, validatePlan } from "../rules/index.ts";
 import type { Stop } from "../shared/types.ts";
 import type { Store, StoredPlan, StoredTrip } from "../store/types.ts";
 import { tripRequestOf } from "../trips/trip-request.ts";
-import { visiblePlan } from "./access.ts";
+import { MAX_REVISION, visiblePlan } from "./access.ts";
 import { savePlan } from "./save.ts";
 import { planView } from "./view.ts";
 
@@ -39,7 +39,8 @@ const putBody = z.object({
   revision: z
     .number("Use a whole number, at least 1.")
     .int("Use a whole number, at least 1.")
-    .min(1, "Use a whole number, at least 1."),
+    .min(1, "Use a whole number, at least 1.")
+    .max(MAX_REVISION, "Use a whole number from 1 to 2147483647."),
   stops: z
     .array(stopShape, "Send a list of stops.")
     .max(MAX_STOPS, `Send at most ${MAX_STOPS} stops.`),
