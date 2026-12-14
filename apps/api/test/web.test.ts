@@ -6,7 +6,7 @@ import { createApp } from "../src/app.ts";
 const webRoot = fileURLToPath(new URL("./fixtures/web", import.meta.url));
 
 describe("the web app", () => {
-  const app = createApp(undefined, { webRoot });
+  const app = createApp({ webRoot });
 
   it("serves index.html at /", async () => {
     const res = await request(app).get("/");
@@ -30,7 +30,7 @@ describe("the web app", () => {
     expect(res.text).toContain("<title>AI Travel Planner</title>");
   });
 
-  it.each(["/v1/nothing-here", "/v2/nothing-here", "/v2"])(
+  it.each(["/v2/nothing-here", "/v2"])(
     "leaves %s to the API, which answers with a problem",
     async (path) => {
       const res = await request(app).get(path);

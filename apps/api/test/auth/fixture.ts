@@ -1,5 +1,6 @@
 import request from "supertest";
 import { createApp } from "../../src/app.ts";
+import type { Dataset } from "../../src/data/dataset.ts";
 import type { Agent } from "../../src/shared/types.ts";
 import type { Store } from "../../src/store/types.ts";
 import { datasetOf, rawPlace } from "../places/fixture.ts";
@@ -27,9 +28,9 @@ export const data = datasetOf([
 export const start = new Date("2026-12-14T03:00:00Z");
 
 /** An app on `store` whose clock the test can move. */
-export function appOn(store: Store, agent?: Agent) {
+export function appOn(store: Store, agent?: Agent, dataset: Dataset = data) {
   const clock = { now: start };
-  const app = createApp(undefined, { store, data, agent, now: () => clock.now });
+  const app = createApp({ store, data: dataset, agent, now: () => clock.now });
   return { app, clock };
 }
 

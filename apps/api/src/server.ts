@@ -32,7 +32,7 @@ const agent = config
     })
   : undefined;
 
-createApp(undefined, {
+createApp({
   webRoot: existsSync(webRoot) ? webRoot : undefined,
   data,
   store,

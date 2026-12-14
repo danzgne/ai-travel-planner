@@ -37,6 +37,11 @@ export type StoredProposal = {
 /** A confirmation older than this is taken to have died (the agent's 90 s cap plus a margin). */
 export const CLAIM_TTL_MS = 120_000;
 
+/** A save's response as stored: the Plan JSON, kept apart from the live plan. */
+export type SavedPlan = Record<string, unknown>;
+/** A save lock older than this is taken to have died. */
+export const SAVE_LOCK_TTL_MS = 60_000;
+
 export type StoredPlan = {
   id: string;
   tripId: string;
@@ -114,4 +119,26 @@ export type Store = {
     warning: AgentWarning | null;
     runId: string;
   }): Promise<StoredPlan>;
+  plan(id: string): Promise<StoredPlan | undefined>;
+  /** Atomic on `revision`: stores the stops at revision + 1. A stale revision changes nothing. */
+  updatePlanStops(
+    id: string,
+    revision: number,
+    stops: Stop[],
+  ): Promise<StoredPlan | { currentRevision: number } | undefined>;
+  /** Atomic: takes the save lock when it is free or older than SAVE_LOCK_TTL_MS before `now`. */
+  beginSave(id: string, now: Date): Promise<boolean>;
+  /**
+   * One transaction: marks `revision` saved at `savedAt`, stores a copy of `response`, frees the
+   * lock. False, writing nothing, when the plan is no longer at `revision` or the lock is not held.
+   */
+  finishSave(id: string, revision: number, response: SavedPlan, savedAt: string): Promise<boolean>;
+  /** Frees the save lock after any outcome but success. */
+  abortSave(id: string): Promise<void>;
+  /** The stored response of the successful save of this revision. */
+  savedResponse(id: string, revision: number): Promise<SavedPlan | undefined>;
+  /** The stored response of the plan's latest save. */
+  lastSaved(id: string): Promise<SavedPlan | undefined>;
+  /** The latest saved response of each saved plan of the group's trips, newest save first. */
+  savedPlansOfGroup(groupId: string): Promise<SavedPlan[]>;
 };

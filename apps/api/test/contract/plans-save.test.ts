@@ -1,428 +1,449 @@
-import request, { type Response } from "supertest";
-import { describe, expect, it } from "vitest";
-import { createApp } from "../../src/app.ts";
-import { createPlanStore } from "../../src/plans/store.ts";
-import type { AppDeps, Place, Plan, Stop, Trip } from "../../src/plans/types.ts";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Dataset } from "../../src/data/dataset.ts";
+import type { Stop } from "../../src/shared/types.ts";
+import type { Store } from "../../src/store/types.ts";
+import { as, missing } from "../trips/fixture.ts";
+import { closeStores, stores } from "../stores.ts";
+import { expectProblem, planData, stopAt, world, type World } from "../plans/fixture.ts";
 
-const date = "2026-11-26";
-const firstStop: Stop = {
-  placeId: 101,
-  arriveAt: "09:00",
-  leaveAt: "10:00",
-  items: [
-    { menuItemId: 512, userId: 3, qty: 1 },
-    { menuItemId: 512, userId: 8, qty: 2 },
-  ],
-};
-const group: Trip = {
-  kind: "group",
-  budgetVnd: 500_000,
-  members: [
-    { userId: 3, capVnd: 200_000 },
-    { userId: 8, capVnd: 150_000 },
-  ],
-};
+afterAll(closeStores);
 
-function setup(
-  options: { stops?: Stop[]; trip?: Trip; saved?: boolean; deps?: Partial<AppDeps> } = {},
-) {
-  const plan: Plan = {
-    id: 42,
-    tripId: 7,
-    authorId: 3,
-    revision: 4,
-    savedRevision: options.saved ? 3 : null,
-    savedAt: options.saved ? "2026-11-25T08:15:00.000Z" : null,
-    days: [{ date, stops: options.stops ?? [firstStop] }],
+const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+type SaveJson = { savedAt: string; revision: number; savedRevision: number; violations: unknown[] };
+
+describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
+  // The dataset the app reads: a test can make it slow or broken.
+  const control = {
+    broken: false,
+    places: 0,
+    gate: null as Promise<void> | null,
+    entered: null as (() => void) | null,
   };
-  const store = createPlanStore(new Map([[42, plan]]), new Map([[7, options.trip ?? group]]));
-  const indoor: Place = {
-    outdoor: false,
-    hours: new Map([[date, [{ opens: "08:00", closes: "18:00" }]]]),
-    menu: new Map([[512, 45_000]]),
+  let w: World;
+  let real: Store;
+  const failFinish = { on: false };
+
+  const dataset: Dataset = {
+    ...planData,
+    place(id) {
+      control.places++;
+      if (control.broken) throw new Error("secret-diagnostic /tmp/data");
+      return planData.place(id);
+    },
+    menuItem(id) {
+      return planData.menuItem(id);
+    },
   };
-  const app = createApp({
-    store,
-    verifyToken: (token) =>
-      new Map([
-        ["token-user-3", 3],
-        ["token-user-8", 8],
-        ["token-user-9", 9],
-      ]).get(token),
-    readPlaces: () =>
-      Promise.resolve({
-        places: new Map([
-          [101, indoor],
-          [102, { ...indoor, outdoor: true }],
-          [103, indoor],
-        ]),
-        travelMinutes: new Map([
-          [
-            101,
-            new Map([
-              [102, 20],
-              [103, 15],
-            ]),
-          ],
-        ]),
-      }),
-    readForecast: () =>
-      Promise.resolve(
-        new Map([
-          [
-            date,
-            new Map([
-              [9, 70],
-              [10, 60],
-            ]),
-          ],
-        ]),
-      ),
-    ...options.deps,
+
+  beforeAll(async () => {
+    real = await entry.make();
+    const store: Store = {
+      ...real,
+      async finishSave(...args) {
+        if (control.entered) {
+          control.entered();
+          control.entered = null;
+          await control.gate;
+        }
+        if (failFinish.on) throw new Error("secret-diagnostic db down");
+        return real.finishSave(...args);
+      },
+    };
+    w = world(store, dataset);
   });
-  const post = (token: string | null = "token-user-3", id = "42") => {
-    const req = request(app).post(`/v1/plans/${id}/save`);
-    return token === null ? req : req.set("Authorization", `Bearer ${token}`);
-  };
-  return { app, plan, store, post };
-}
 
-const expected = {
-  "invalid-json": [400, "Malformed JSON"],
-  validation: [400, "Invalid request"],
-  unauthenticated: [401, "Authentication required"],
-  "not-plan-author": [403, "Not the plan's author"],
-  "not-found": [404, "Not found"],
-  "save-in-progress": [409, "Save in progress"],
-  "revision-conflict": [409, "Plan has changed"],
-  "plan-invalid": [422, "Plan breaks the rules"],
-  internal: [500, "Internal error"],
-  "validator-unavailable": [503, "Cannot validate now"],
-} as const;
-
-const anyDetail: unknown = expect.any(String);
-const utcTimestamp: unknown = expect.stringMatching(
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
-);
-
-function problem(res: Response, slug: keyof typeof expected) {
-  const [status, title] = expected[slug];
-  expect(res.status).toBe(status);
-  expect(res.get("Content-Type")).toMatch(/^application\/problem\+json\b/);
-  const body: unknown = res.body;
-  expect(body).toMatchObject({
-    type: `https://ai-travel-planner.example/problems/${slug}`,
-    title,
-    status,
-  });
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    !("detail" in body) ||
-    typeof body.detail !== "string"
-  ) {
-    throw new Error("Expected a string detail");
+  /** The next finishSave waits, lock held and validation done, until `release()`. */
+  function hold() {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    control.gate = release.promise;
+    control.entered = () => entered.resolve();
+    return { entered: entered.promise, release: () => release.resolve() };
   }
-  expect(body.detail).not.toMatch(
-    /\n|token-user-|(?:[a-z]:[\\/]|\/(?:tmp|home|Users)\/)|secret-diagnostic/i,
-  );
-  return body;
-}
 
-describe("POST /v1/plans/{planId}/save", () => {
-  it.each([null, "unknown"])("challenges unauthenticated requests with token %s", async (token) => {
-    const res = await setup().post(token).send({ revision: 4 });
-    problem(res, "unauthenticated");
+  const savedCount = async (planId: string) => {
+    const plan = await real.plan(planId);
+    return plan?.savedRevision;
+  };
+
+  it.each([null, "nonsense"])("401 for token %s, with WWW-Authenticate", async (token) => {
+    const { planId } = await w.solo();
+    const res = await w.save(token, planId, { revision: 1 });
+    expectProblem(res, "unauthenticated", 401);
     expect(res.get("WWW-Authenticate")).toBe("Bearer");
   });
 
-  it("gives outsiders the same response for a shared plan and a missing plan", async () => {
-    const { post } = setup({ saved: true });
-    const hidden = await post("token-user-9").send({ revision: 4 });
-    const missing = await post("token-user-9", "999").send({ revision: 4 });
-    expect(problem(hidden, "not-found")).toEqual(problem(missing, "not-found"));
+  it("gives outsiders the same 404 for a saved plan and a missing plan", async () => {
+    const { owner, stranger, planId } = await w.crew();
+    await w.save(owner.token, planId, { revision: 1 });
+    const hidden = expectProblem(
+      await w.save(stranger.token, planId, { revision: 1 }),
+      "not-found",
+      404,
+    );
+    const gone = expectProblem(
+      await w.save(stranger.token, missing, { revision: 1 }),
+      "not-found",
+      404,
+    );
+    expect(hidden).toEqual(gone);
   });
 
-  it.each([
-    [false, "not-found"],
-    [true, "not-plan-author"],
-  ] as const)("enforces ownership when previously saved is %s", async (saved, slug) => {
-    problem(await setup({ saved }).post("token-user-8").send({ revision: 4 }), slug);
+  it("404 for a member before the first save, 403 after it", async () => {
+    const { owner, member, planId } = await w.crew();
+    expectProblem(await w.save(member.token, planId, { revision: 1 }), "not-found", 404);
+    expect((await w.save(owner.token, planId, { revision: 1 })).status).toBe(200);
+    expectProblem(await w.save(member.token, planId, { revision: 1 }), "not-plan-author", 403);
   });
 
-  it.each(["abc", "0", "-1"])("rejects invalid plan ID %s", async (id) => {
-    problem(await setup().post("token-user-3", id).send({ revision: 4 }), "not-found");
+  it.each(["abc", "0", "-1", "42"])("404 for the plan id %s", async (id) => {
+    const { author } = await w.solo();
+    expectProblem(await w.save(author.token, id, { revision: 1 }), "not-found", 404);
   });
 
-  it("uses problem details for an unknown v1 path", async () => {
-    problem(await request(setup().app).get("/v1/missing"), "not-found");
+  it("400 invalid-json from the author, but rights are checked first", async () => {
+    const { owner, member, stranger, planId } = await w.crew();
+    const raw = (token: string | null) => {
+      const req = request(w.app).post(`/v2/plans/${planId}/save`);
+      return (token === null ? req : req.set(as(token))).type("json").send("{");
+    };
+    expectProblem(await raw(owner.token), "invalid-json", 400);
+    expectProblem(await raw(null), "unauthenticated", 401);
+    expectProblem(await raw(stranger.token), "not-found", 404);
+    expectProblem(await raw(member.token), "not-found", 404);
+    await w.save(owner.token, planId, { revision: 1 });
+    expectProblem(await raw(member.token), "not-plan-author", 403);
   });
-
-  it("rejects malformed JSON from the author", async () => {
-    problem(await setup().post().type("json").send("{"), "invalid-json");
-  });
-
-  it.each([
-    [null, false, "unauthenticated"],
-    ["token-user-8", false, "not-found"],
-    ["token-user-8", true, "not-plan-author"],
-  ] as const)(
-    "checks rights before malformed JSON for %s (previously saved %s)",
-    async (token, saved, slug) => {
-      problem(await setup({ saved }).post(token).type("json").send("{"), slug);
-    },
-  );
 
   it.each([
     ["[]", "application/json"],
     ['"x"', "application/json"],
     ["null", "application/json"],
-    ['{"revision":4}', "text/plain"],
-  ])("validates the body %s with media type %s", async (body, contentType) => {
-    const res = await setup().post().set("Content-Type", contentType).send(body);
-    expect(problem(res, "validation")).toMatchObject({
-      errors: [{ pointer: "", detail: anyDetail }],
-    });
+    ['{"revision":1}', "text/plain"],
+  ])("validation with pointer '' for body %s as %s", async (body, type) => {
+    const { author, planId } = await w.solo();
+    const res = await request(w.app)
+      .post(`/v2/plans/${planId}/save`)
+      .set(as(author.token))
+      .set("Content-Type", type)
+      .send(body);
+    expect(expectProblem(res, "validation", 400).errors).toMatchObject([{ pointer: "" }]);
   });
 
-  it.each([{}, { revision: 0 }, { revision: "4" }, { revision: 1.5 }])(
-    "validates the revision in %j",
+  it.each([{}, { revision: 0 }, { revision: "1" }, { revision: 1.5 }])(
+    "validation at /revision for %j",
     async (body) => {
-      const res = await setup().post().send(body);
-      expect(problem(res, "validation")).toMatchObject({
-        errors: [{ pointer: "/revision", detail: anyDetail }],
-      });
-    },
-  );
-
-  it("saves authoritative prices and shares the plan with the trip", async () => {
-    const { post } = setup();
-    const res = await post().send({ revision: 4, futureField: true });
-    expect(res.status).toBe(200);
-    expect(res.get("Content-Type")).toMatch(/^application\/json\b/);
-    expect(res.get("Idempotent-Replayed")).toBeUndefined();
-    expect(res.body).toEqual({
-      id: 42,
-      tripId: 7,
-      authorId: 3,
-      revision: 4,
-      savedRevision: 4,
-      status: "saved",
-      savedAt: utcTimestamp,
-      days: [
-        {
-          date,
-          stops: [
-            {
-              ...firstStop,
-              items: firstStop.items.map((item) => ({ ...item, unitPriceVnd: 45_000 })),
-            },
-          ],
-        },
-      ],
-      spending: {
-        budgetVnd: 500_000,
-        totalVnd: 135_000,
-        members: [
-          { userId: 3, spentVnd: 45_000, limitVnd: 150_000 },
-          { userId: 8, spentVnd: 90_000, limitVnd: 150_000 },
-        ],
-      },
-    });
-    problem(await post("token-user-8").send({ revision: 4 }), "not-plan-author");
-  });
-
-  it.each([
-    {
-      trip: { kind: "individual", ownerId: 3, budgetVnd: 100_000 } satisfies Trip,
-      limitVnd: 100_000,
-    },
-    {
-      trip: {
-        kind: "group",
-        budgetVnd: 100_000,
-        members: [{ userId: 3, capVnd: null }],
-      } satisfies Trip,
-      limitVnd: null,
-    },
-  ])("uses the spending limit for a $trip.kind trip", async ({ trip, limitVnd }) => {
-    const { post } = setup({ trip, stops: [{ ...firstStop, items: firstStop.items.slice(0, 1) }] });
-    const res = await post().send({ revision: 4 });
-    expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
-      spending: { members: [{ userId: 3, spentVnd: 45_000, limitVnd }] },
-    });
-  });
-
-  it("replays the original successful body before and after an edit", async () => {
-    let forecastReads = 0;
-    const { post, store, plan } = setup({
-      deps: {
-        readForecast: () => {
-          forecastReads++;
-          return Promise.resolve(new Map());
-        },
-      },
-    });
-    const original = await post().send({ revision: 4 });
-    expect(original.status).toBe(200);
-    const replay = await post().send({ revision: 4 });
-    expect(replay.status).toBe(200);
-    expect(replay.get("Idempotent-Replayed")).toBe("true");
-    expect(replay.body).toEqual(original.body);
-    const stored = store.getPlan(42);
-    expect(stored).toBeDefined();
-    store.seedPlan({
-      ...stored,
-      ...plan,
-      revision: 5,
-      days: [],
-      savedRevision: 4,
-      savedAt: stored?.savedAt ?? null,
-    });
-    const editedReplay = await post().send({ revision: 4 });
-    expect(editedReplay.status).toBe(200);
-    expect(editedReplay.get("Idempotent-Replayed")).toBe("true");
-    expect(editedReplay.body).toEqual(original.body);
-    expect(forecastReads).toBe(1);
-  });
-
-  it("rejects a second save while the first waits for forecast", async () => {
-    const entered = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const { post } = setup({
-      deps: {
-        readForecast: async () => {
-          entered.resolve();
-          await release.promise;
-          return new Map();
-        },
-      },
-    });
-    const first = post()
-      .send({ revision: 4 })
-      .then((res) => res);
-    try {
-      expect(await Promise.race([entered.promise.then(() => true), first.then(() => false)])).toBe(
-        true,
-      );
-      problem(await post().send({ revision: 4 }), "save-in-progress");
-    } finally {
-      release.resolve();
-      await first;
-    }
-    expect((await first).status).toBe(200);
-  });
-
-  it("reports currentRevision and leaves a rejected revision eligible for a later save", async () => {
-    const { post, store, plan } = setup();
-    const conflict = await post().send({ revision: 5 });
-    expect(problem(conflict, "revision-conflict")).toHaveProperty("currentRevision", 4);
-    expect(store.getPlan(42)).toEqual(plan);
-    store.seedPlan({ ...plan, revision: 5 });
-    const saved = await post().send({ revision: 5 });
-    expect(saved.status).toBe(200);
-    expect(saved.get("Idempotent-Replayed")).toBeUndefined();
-  });
-
-  const validatorCases = [
-    { code: "empty-plan", pointer: "/days", stops: [] },
-    {
-      code: "unknown-place",
-      pointer: "/days/0/stops/0/placeId",
-      stops: [{ ...firstStop, placeId: 999 }],
-    },
-    {
-      code: "unknown-item",
-      pointer: "/days/0/stops/0/items/0/menuItemId",
-      stops: [{ ...firstStop, items: [{ menuItemId: 0, userId: 3, qty: 1 }] }],
-    },
-    {
-      code: "unknown-member",
-      pointer: "/days/0/stops/0/items/0/userId",
-      stops: [{ ...firstStop, items: [{ menuItemId: 512, userId: 9, qty: 1 }] }],
-    },
-    { code: "bad-times", pointer: "/days/0/stops/0", stops: [{ ...firstStop, leaveAt: "09:00" }] },
-    { code: "closed", pointer: "/days/0/stops/0", stops: [{ ...firstStop, arriveAt: "07:50" }] },
-    {
-      code: "travel-time",
-      pointer: "/days/0/stops/1",
-      stops: [
-        firstStop,
-        { ...firstStop, placeId: 103, arriveAt: "10:10", leaveAt: "11:00", items: [] },
-      ],
-    },
-    { code: "rain", pointer: "/days/0/stops/0", stops: [{ ...firstStop, placeId: 102 }] },
-    {
-      code: "over-member-limit",
-      pointer: "/spending/members/1",
-      stops: [{ ...firstStop, items: [{ menuItemId: 512, userId: 8, qty: 4 }] }],
-    },
-    {
-      code: "over-group-total",
-      pointer: "/spending/totalVnd",
-      stops: [firstStop],
-      trip: { ...group, budgetVnd: 130_000 },
-    },
-  ];
-  it.each(validatorCases)(
-    "reports $code and its pointer",
-    async ({ code, pointer, stops, trip }) => {
-      const res = await setup({ stops, trip }).post().send({ revision: 4 });
-      expect(problem(res, "plan-invalid")).toHaveProperty("violations", [
-        { code, pointer, detail: anyDetail },
+      const { author, planId } = await w.solo();
+      const res = await w.save(author.token, planId, body);
+      expect(expectProblem(res, "validation", 400).errors).toMatchObject([
+        { pointer: "/revision" },
       ]);
     },
   );
 
-  it("reports multiple violations in plan order and keeps the plan private", async () => {
-    const { post, store, plan } = setup({
+  it("saves: authoritative prices, spending, UTC savedAt, and shares the plan with the trip", async () => {
+    const { owner, member, planId, plan } = await w.crew();
+    const res = await w.save(owner.token, planId, { revision: 1, futureField: true });
+    expect(res.status).toBe(200);
+    expect(res.get("Content-Type")).toMatch(/^application\/json\b/);
+    expect(res.get("Idempotent-Replayed")).toBeUndefined();
+    expect(res.body).toEqual({
+      id: planId,
+      tripId: plan.tripId,
+      authorId: owner.id,
+      revision: 1,
+      status: "saved",
+      savedRevision: 1,
+      savedAt: expect.stringMatching(utc) as unknown,
       stops: [
-        { ...firstStop, arriveAt: "07:30", leaveAt: "08:30" },
-        { ...firstStop, placeId: 102, items: [] },
+        stopAt([owner.id, member.id], {
+          items: [
+            { item: "p1-m1", qty: 1, for: [owner.id, member.id], unitPriceVnd: 50_000 } as never,
+          ],
+        }),
       ],
+      violations: [],
+      warning: null,
+      runId: plan.runId,
+      spending: {
+        budgetVnd: 1_000_000,
+        totalVnd: 100_000,
+        members: [
+          { userId: owner.id, spentVnd: 50_000, limitVnd: null },
+          { userId: member.id, spentVnd: 50_000, limitVnd: null },
+        ],
+      },
     });
-    const res = await post().send({ revision: 4 });
-    expect(problem(res, "plan-invalid")).toHaveProperty("violations", [
-      { code: "closed", pointer: "/days/0/stops/0", detail: anyDetail },
-      { code: "rain", pointer: "/days/0/stops/1", detail: anyDetail },
-    ]);
-    expect(store.getPlan(42)).toEqual(plan);
-    problem(await post("token-user-8").send({ revision: 4 }), "not-found");
+    expect((await w.get(member.token, `/v2/plans/${planId}`)).status).toBe(200);
   });
 
-  it.each(["readPlaces", "readForecast"] as const)(
-    "returns a retryable error when %s fails",
-    async (reader) => {
-      const { post, store, plan } = setup({
-        deps: {
-          [reader]: () => Promise.reject(new Error("secret-diagnostic")),
-        },
+  it("an individual trip's limit is its budget; a group with a cap uses the lowest cap", async () => {
+    const solo = await w.solo();
+    const one = await w.save(solo.author.token, solo.planId, { revision: 1 });
+    expect(
+      (one.body as { spending: { members: { limitVnd: number }[] } }).spending.members[0]?.limitVnd,
+    ).toBe(1_500_000);
+
+    const { owner, member, groupId, planId } = await w.crew();
+    await request(w.app)
+      .put(`/v2/groups/${groupId}/members/${member.id}/spending-cap`)
+      .set(as(member.token))
+      .send({ capVnd: 70_000 });
+    const group = await w.save(owner.token, planId, { revision: 1 });
+    expect(
+      (group.body as { spending: { members: { limitVnd: number }[] } }).spending.members.map(
+        (m) => m.limitVnd,
+      ),
+    ).toEqual([70_000, 70_000]);
+  });
+
+  it("replays the stored response for the same revision: same body and savedAt, header set, even after an edit and without validating again", async () => {
+    const { owner, planId } = await w
+      .solo()
+      .then(({ author, planId }) => ({ owner: author, planId }));
+    const original = await w.save(owner.token, planId, { revision: 1 });
+    expect(original.status).toBe(200);
+    const edit = await w.put(owner.token, `/v2/plans/${planId}`, { revision: 1, stops: [] });
+    expect(edit.status).toBe(200);
+
+    w.clock.now = new Date(w.clock.now.getTime() + 3_600_000);
+    const before = control.places;
+    const replay = await w.save(owner.token, planId, { revision: 1 });
+    expect(replay.status).toBe(200);
+    expect(replay.get("Idempotent-Replayed")).toBe("true");
+    expect(replay.body).toEqual(original.body);
+    expect((replay.body as SaveJson).savedAt).toBe((original.body as SaveJson).savedAt);
+    expect(control.places).toBe(before);
+  });
+
+  it("a replay is a copy: changing the plan or the replay body cannot change the next replay", async () => {
+    const { author, planId } = await w.solo();
+    const original = await w.save(author.token, planId, { revision: 1 });
+    await w.put(author.token, `/v2/plans/${planId}`, { revision: 1, stops: [] });
+    const first = await w.save(author.token, planId, { revision: 1 });
+    (first.body as { stops: unknown[] }).stops = [];
+    const second = await w.save(author.token, planId, { revision: 1 });
+    expect(second.body).toEqual(original.body);
+  });
+
+  it("two saves at once never share the plan twice", async () => {
+    const { author, planId } = await w.solo();
+    const results = await Promise.all([
+      w.save(author.token, planId, { revision: 1 }),
+      w.save(author.token, planId, { revision: 1 }),
+    ]);
+    const statuses = results.map((r) => r.status).toSorted();
+    expect(statuses.filter((s) => s === 200).length).toBeGreaterThanOrEqual(1);
+    expect(statuses.every((s) => s === 200 || s === 409)).toBe(true);
+    const winners = results.filter(
+      (r) => r.status === 200 && r.get("Idempotent-Replayed") === undefined,
+    );
+    expect(winners).toHaveLength(1);
+    const ok = results.filter((r) => r.status === 200);
+    expect(new Set(ok.map((r) => (r.body as SaveJson).savedAt)).size).toBe(1);
+    expect(await real.savedResponse(planId, 1)).toEqual(winners[0]?.body);
+  });
+
+  it("409 save-in-progress while a save is being processed; the first still completes; lock released", async () => {
+    const { author, planId } = await w.solo();
+    const held = hold();
+    const first = w.save(author.token, planId, { revision: 1 }).then((r) => r);
+    try {
+      await held.entered;
+      expectProblem(await w.save(author.token, planId, { revision: 1 }), "save-in-progress", 409);
+    } finally {
+      control.gate = null;
+      held.release();
+    }
+    expect((await first).status).toBe(200);
+    const replay = await w.save(author.token, planId, { revision: 1 });
+    expect(replay.get("Idempotent-Replayed")).toBe("true");
+  });
+
+  it("409 revision-conflict with currentRevision; the same (planId, revision) is not cached", async () => {
+    const { author, planId } = await w.solo();
+    const conflict = expectProblem(
+      await w.save(author.token, planId, { revision: 2 }),
+      "revision-conflict",
+      409,
+    );
+    expect(conflict.currentRevision).toBe(1);
+    expect(await savedCount(planId)).toBeNull();
+
+    await w.put(author.token, `/v2/plans/${planId}`, { revision: 1, stops: [stopAt([author.id])] });
+    const retry = await w.save(author.token, planId, { revision: 2 });
+    expect(retry.status).toBe(200);
+    expect(retry.get("Idempotent-Replayed")).toBeUndefined();
+  });
+
+  it("a 422 stores nothing and releases the lock; the same (planId, revision) is validated again, not replayed", async () => {
+    const { owner, member, groupId, planId } = await w.crew();
+    await request(w.app)
+      .put(`/v2/groups/${groupId}/members/${member.id}/spending-cap`)
+      .set(as(member.token))
+      .send({ capVnd: 10_000 });
+    const first = expectProblem(
+      await w.save(owner.token, planId, { revision: 1 }),
+      "plan-invalid",
+      422,
+    );
+    expect((first.violations as { code: string }[]).map((v) => v.code)).toContain(
+      "over-member-limit",
+    );
+    const reads = control.places;
+    const again = expectProblem(
+      await w.save(owner.token, planId, { revision: 1 }),
+      "plan-invalid",
+      422,
+    );
+    expect(again.violations).toEqual(first.violations);
+    expect(control.places).toBeGreaterThan(reads);
+    expect(await savedCount(planId)).toBeNull();
+    expect(await real.savedResponse(planId, 1)).toBeUndefined();
+
+    // Nothing about the plan changes, only the cap: the same key now succeeds.
+    await request(w.app)
+      .put(`/v2/groups/${groupId}/members/${member.id}/spending-cap`)
+      .set(as(member.token))
+      .send({ capVnd: null });
+    const before = control.places;
+    const ok = await w.save(owner.token, planId, { revision: 1 });
+    expect(ok.status).toBe(200);
+    expect(ok.get("Idempotent-Replayed")).toBeUndefined();
+    expect(control.places).toBeGreaterThan(before);
+  });
+
+  const closed = (id: string): Stop[] => [stopAt([id], { start: "16:30", end: "17:30" })];
+  const overLimit = (id: string): Stop[] => [
+    stopAt([id], { items: [{ item: "p1-m1", qty: 40, for: [id] }] }),
+  ];
+  const travel = (id: string): Stop[] => [
+    stopAt([id]),
+    stopAt([id], {
+      place: "p2",
+      start: "10:10",
+      end: "11:00",
+      items: [{ item: "p2-m1", qty: 1, for: [id] }],
+    }),
+  ];
+  const unknownPlace = (id: string): Stop[] => [stopAt([id], { place: "p999" })];
+  const unknownItem = (id: string): Stop[] => [
+    stopAt([id], { items: [{ item: "p2-m1", qty: 1, for: [id] }] }),
+  ];
+
+  it.each([
+    ["closed", closed, "/stops/0"],
+    ["over-member-limit", overLimit, "/spending/members/0"],
+    ["travel-time", travel, "/stops/1"],
+    ["unknown-place", unknownPlace, "/stops/0/place"],
+    ["unknown-item", unknownItem, "/stops/0/items/0/item"],
+  ])("422 names %s with its pointer and the plan stays private", async (code, make, pointer) => {
+    const { author, planId } = await w.solo(make);
+    const res = expectProblem(
+      await w.save(author.token, planId, { revision: 1 }),
+      "plan-invalid",
+      422,
+    );
+    expect(res.violations).toContainEqual({ code, pointer, detail: expect.any(String) as unknown });
+    expect(await savedCount(planId)).toBeNull();
+  });
+
+  it("422 lists exactly every violation, in plan order", async () => {
+    const { author, planId } = await w.solo((id) => [
+      stopAt([id], { start: "16:30", end: "17:30" }),
+      stopAt([id], { place: "p999", start: "12:00", end: "13:00" }),
+    ]);
+    const res = expectProblem(
+      await w.save(author.token, planId, { revision: 1 }),
+      "plan-invalid",
+      422,
+    );
+    const found = (res.violations as { code: string; pointer: string }[]).map(
+      ({ code, pointer }) => ({ code, pointer }),
+    );
+    expect(found).toEqual([
+      { code: "closed", pointer: "/stops/0" },
+      { code: "unknown-place", pointer: "/stops/1/place" },
+    ]);
+  });
+
+  it("503 validator-unavailable with Retry-After when the data cannot be read; nothing stored, lock released", async () => {
+    const { author, planId } = await w.solo();
+    control.broken = true;
+    try {
+      const res = await w.save(author.token, planId, { revision: 1 });
+      expectProblem(res, "validator-unavailable", 503);
+      expect(res.get("Retry-After")).toBe("30");
+    } finally {
+      control.broken = false;
+    }
+    expect(await savedCount(planId)).toBeNull();
+    expect(await real.savedResponse(planId, 1)).toBeUndefined();
+    const retry = await w.save(author.token, planId, { revision: 1 });
+    expect(retry.status).toBe(200);
+    expect(retry.get("Idempotent-Replayed")).toBeUndefined();
+  });
+
+  it("500 internal with a generic detail when the store fails at the end; lock released, nothing cached", async () => {
+    const { author, planId } = await w.solo();
+    failFinish.on = true;
+    try {
+      const res = expectProblem(
+        await w.save(author.token, planId, { revision: 1 }),
+        "internal",
+        500,
+      );
+      expect(res.detail).not.toMatch(/secret|db down/);
+    } finally {
+      failFinish.on = false;
+    }
+    expect(await savedCount(planId)).toBeNull();
+    const retry = await w.save(author.token, planId, { revision: 1 });
+    expect(retry.status).toBe(200);
+    expect(retry.get("Idempotent-Replayed")).toBeUndefined();
+  });
+
+  it("an edit that lands during a save ends it in revision-conflict and saves nothing", async () => {
+    const { author, planId } = await w.solo();
+    const held = hold();
+    const first = w.save(author.token, planId, { revision: 1 }).then((r) => r);
+    try {
+      await held.entered;
+      const edit = await w.put(author.token, `/v2/plans/${planId}`, {
+        revision: 1,
+        stops: [stopAt([author.id])],
       });
-      const res = await post().send({ revision: 4 });
-      problem(res, "validator-unavailable");
-      expect(res.get("Retry-After")).toMatch(/^\d+$/);
-      expect(store.getPlan(42)).toEqual(plan);
+      expect(edit.status).toBe(200);
+    } finally {
+      control.gate = null;
+      held.release();
+    }
+    expectProblem(await first, "revision-conflict", 409);
+    expect(await savedCount(planId)).toBeNull();
+    expect((await w.save(author.token, planId, { revision: 2 })).status).toBe(200);
+  });
+
+  it.each([2_147_483_648, 3_000_000_000])(
+    "400 validation at /revision for %i, not a 500",
+    async (revision) => {
+      const { author, planId } = await w.solo();
+      const res = await w.save(author.token, planId, { revision });
+      expect(expectProblem(res, "validation", 400).errors).toMatchObject([
+        { pointer: "/revision" },
+      ]);
     },
   );
 
-  it("returns the same generic detail for distinct store failures", async () => {
-    const store = createPlanStore();
-    const fail = (diagnostic: string) =>
-      setup({
-        deps: {
-          store: {
-            ...store,
-            getPlan: () => {
-              throw new Error(diagnostic);
-            },
-          },
-        },
-      })
-        .post()
-        .send({ revision: 4 });
-    const first = problem(await fail("secret-diagnostic /tmp/private"), "internal");
-    const second = problem(await fail("another private error"), "internal");
-    expect(first).toEqual(second);
+  it("the save lock expires after 60 seconds and abortSave frees it", async () => {
+    const { planId } = await w.solo();
+    const t0 = new Date("2026-12-14T03:00:00Z");
+    const at = (s: number) => new Date(t0.getTime() + s * 1000);
+    expect(await real.beginSave(planId, t0)).toBe(true);
+    expect(await real.beginSave(planId, at(30))).toBe(false);
+    expect(await real.beginSave(planId, at(61))).toBe(true);
+    await real.abortSave(planId);
+    expect(await real.beginSave(planId, at(62))).toBe(true);
+    await real.abortSave(planId);
   });
 });
