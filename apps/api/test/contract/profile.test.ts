@@ -7,10 +7,10 @@ type Problem = { type: string; errors?: { pointer: string }[] };
 
 afterAll(closeStores);
 
-describe.each(stores)("profile ($name)", ({ make }) => {
+describe.each(stores)("profile ($name)", (entry) => {
   let app: ReturnType<typeof appOn>["app"];
   beforeAll(async () => {
-    app = appOn(await make()).app;
+    app = appOn(await entry.make()).app;
   });
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 

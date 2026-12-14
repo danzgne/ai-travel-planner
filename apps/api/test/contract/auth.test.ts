@@ -9,10 +9,10 @@ const problem = (slug: string) => `https://ai-travel-planner.example/problems/${
 
 afterAll(closeStores);
 
-describe.each(stores)("auth ($name)", ({ make }) => {
+describe.each(stores)("auth ($name)", (entry) => {
   let ctx: ReturnType<typeof appOn>;
   beforeAll(async () => {
-    const store: Store = await make();
+    const store: Store = await entry.make();
     ctx = appOn(store);
   });
   const post = (path: string) => request(ctx.app).post(path);
@@ -26,10 +26,10 @@ describe.each(stores)("auth ($name)", ({ make }) => {
     });
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({
-      token: expect.stringMatching(/^[\w-]{43}$/),
-      user: { id: expect.any(String), email, displayName: "Đăng" },
-    });
+    const body = res.body as { token: string; user: unknown };
+    expect(body.token).toMatch(/^[\w-]{43}$/);
+    expect(body.user).toEqual({ id: (body.user as { id: string }).id, email, displayName: "Đăng" });
+    expect((body.user as { id: string }).id).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.stringify(res.body)).not.toMatch(/password|correct horse|scrypt/i);
   });
 
