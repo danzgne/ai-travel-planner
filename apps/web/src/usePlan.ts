@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, messageOf } from "./api.ts";
 import type { Group } from "./pages/Groups.tsx";
 import type { Menu } from "./planUtil.ts";
@@ -47,22 +47,25 @@ export function usePlan(planId: string) {
   return { plan, setPlan, trip, members, error, reload };
 }
 
-// Menus (names, unit prices) of the places a plan uses, one request per distinct place.
+// Menus (names, unit prices) of the places a plan uses: one request per distinct place, ever.
 export function useMenus(placeIds: string[]) {
   const [menus, setMenus] = useState<Map<string, Menu[]>>(new Map());
-  const need = [...new Set(placeIds)].filter((id) => !menus.has(id)).join(",");
-  useEffect(() => {
-    for (const id of need ? need.split(",") : []) {
-      api<{ menu: Menu[] }>(`/places/${id}`).then(
-        (r) => setMenus((m) => new Map(m).set(id, r.menu)),
-        () => setMenus((m) => new Map(m).set(id, [])),
+  const requested = useRef(new Map<string, Promise<Menu[]>>());
+  const ensure = useCallback((id: string) => {
+    let p = requested.current.get(id);
+    if (!p) {
+      p = api<{ menu: Menu[] }>(`/places/${id}`).then((r) => r.menu);
+      requested.current.set(id, p);
+      p.then(
+        (menu) => setMenus((m) => new Map(m).set(id, menu)),
+        () => requested.current.delete(id), // a failed request may be asked again
       );
     }
-  }, [need]);
-  const ensure = useCallback(async (id: string) => {
-    const r = await api<{ menu: Menu[] }>(`/places/${id}`);
-    setMenus((m) => new Map(m).set(id, r.menu));
-    return r.menu;
+    return p;
   }, []);
+  const key = [...new Set(placeIds)].join(",");
+  useEffect(() => {
+    for (const id of key ? key.split(",") : []) ensure(id).catch(() => undefined);
+  }, [key, ensure]);
   return { menus, ensure };
 }

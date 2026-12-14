@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, messageOf, problemSlug, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
+import { AgentWarning } from "../components/AgentWarning.tsx";
 import { Stepper } from "../components/Stepper.tsx";
 import { imageSrc } from "../images.ts";
 import { categoryGroup, categoryLabel } from "../labels.ts";
@@ -90,11 +91,7 @@ export function Proposal() {
         Ghim những nơi bạn nhất định muốn đến, bỏ những nơi không hợp. Bước tiếp theo trợ lý sẽ xếp
         lịch từ lựa chọn của bạn.
       </p>
-      {proposal.warning && (
-        <p role="alert" className="status-error warn-box">
-          {proposal.warning}
-        </p>
-      )}
+      <AgentWarning warning={proposal.warning} />
 
       {proposal.status === "confirmed" && proposal.planId && (
         <p className="panel">
@@ -176,7 +173,7 @@ export function Proposal() {
         <button
           type="button"
           className="btn-primary"
-          disabled={busy || proposal.status !== "open" || left === 0}
+          disabled={busy || proposal.status === "confirmed" || left === 0}
           onClick={onConfirm}
         >
           {busy ? "Đang xếp lịch…" : "Xác nhận"}

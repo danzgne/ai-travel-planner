@@ -1,4 +1,8 @@
 // Shapes of docs/contract/README.md section 3 as the wizard reads them.
+export interface AgentWarning {
+  code: "tool-limit" | "repair-limit" | "time-limit";
+  detail: string;
+}
 export interface Item {
   item: string;
   qty: number;
@@ -32,7 +36,7 @@ export interface Plan {
   savedAt: string | null;
   stops: Stop[];
   violations: Violation[];
-  warning: string | null;
+  warning: AgentWarning | null;
   runId: string | null;
   spending: Spending;
 }
@@ -57,7 +61,7 @@ export interface Proposal {
   tripId: string;
   status: "open" | "confirming" | "confirmed";
   places: ProposalPlace[];
-  warning: string | null;
+  warning: AgentWarning | null;
   runId: string;
   planId: string | null;
 }

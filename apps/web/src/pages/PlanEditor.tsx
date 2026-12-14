@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, messageOf, problemSlug, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
+import { AgentWarning } from "../components/AgentWarning.tsx";
 import { PlacePicker } from "../components/PlacePicker.tsx";
 import { SpendingPanel } from "../components/SpendingPanel.tsx";
 import { StopCard } from "../components/StopCard.tsx";
@@ -47,7 +48,15 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
       } catch (e) {
         setError(messageOf(e));
         if (problemSlug(e) === "plan-invalid") setRejected(asViolations(e));
-        if (problemSlug(e) === "revision-conflict") adopt(await reload().catch(() => plan));
+        if (problemSlug(e) === "revision-conflict") {
+          try {
+            adopt(await reload());
+          } catch {
+            setError(
+              "Lịch trình đã được thay đổi ở nơi khác nhưng chưa tải lại được. Các chỉnh sửa của bạn vẫn được giữ, hãy tải lại trang.",
+            );
+          }
+        }
       }
     });
   };
@@ -84,11 +93,7 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
 
   return (
     <>
-      {plan.warning && (
-        <p role="alert" className="status-error warn-box">
-          {plan.warning}
-        </p>
-      )}
+      <AgentWarning warning={plan.warning} />
       {saved && (
         <p className="panel saved-note" role="status">
           Bản này đã được lưu{trip.groupId && " và chia sẻ cho nhóm"}. Nếu sửa tiếp, hãy lưu và chia
@@ -101,42 +106,44 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
         </p>
       )}
       <Violations list={plan.violations} />
-      {days.map((d) => (
-        <div key={d.date} className="day">
-          <h2>{dateLabel(d.date)}</h2>
-          <ol className="stops">
-            {d.stops.map(({ stop, index }) => (
-              <StopCard
-                key={index}
-                stop={stop}
-                number={index + 1}
-                name={placeName(byId, stop.place)}
-                menu={menus.get(stop.place)}
-                members={members}
-                violations={violationsOfStop(markers, index)}
-                onChange={(s) => setStops((l) => l.map((x, i) => (i === index ? s : x)))}
-                onRemove={() => setStops((l) => l.filter((_, i) => i !== index))}
-              />
-            ))}
-          </ol>
-        </div>
-      ))}
-      {stops.length === 0 && <p className="status">Lịch trình chưa có điểm dừng nào.</p>}
+      <fieldset className="plain-set" disabled={busy}>
+        {days.map((d) => (
+          <div key={d.date} className="day">
+            <h2>{dateLabel(d.date)}</h2>
+            <ol className="stops">
+              {d.stops.map(({ stop, index }) => (
+                <StopCard
+                  key={index}
+                  stop={stop}
+                  number={index + 1}
+                  name={placeName(byId, stop.place)}
+                  menu={menus.get(stop.place)}
+                  members={members}
+                  violations={violationsOfStop(markers, index)}
+                  onChange={(s) => setStops((l) => l.map((x, i) => (i === index ? s : x)))}
+                  onRemove={() => setStops((l) => l.filter((_, i) => i !== index))}
+                />
+              ))}
+            </ol>
+          </div>
+        ))}
+        {stops.length === 0 && <p className="status">Lịch trình chưa có điểm dừng nào.</p>}
 
-      <div className="panel add-stop">
-        <h2>Thêm điểm dừng</h2>
-        <label className="field">
-          <span>Ngày</span>
-          <select value={addDate} onChange={(e) => setAddDate(e.target.value)}>
-            {trip.dates.map((d) => (
-              <option key={d} value={d}>
-                {dateLabel(d)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <PlacePicker places={places} label="Địa điểm" candidatesOnly onPick={onAdd} />
-      </div>
+        <div className="panel add-stop">
+          <h2>Thêm điểm dừng</h2>
+          <label className="field">
+            <span>Ngày</span>
+            <select value={addDate} onChange={(e) => setAddDate(e.target.value)}>
+              {trip.dates.map((d) => (
+                <option key={d} value={d}>
+                  {dateLabel(d)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <PlacePicker places={places} label="Địa điểm" candidatesOnly onPick={onAdd} />
+        </div>
+      </fieldset>
 
       <SpendingPanel spending={plan.spending} name={nameOf} />
       {dirty && (

@@ -1215,3 +1215,18 @@ section > .lede {
     width: 6.5rem;
   }
 }
+.plain-set {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.violations .detail,
+.warn-box .small {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.warn-box p {
+  margin: 0;
+}
