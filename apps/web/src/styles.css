@@ -373,13 +373,18 @@ h2 {
 }
 .badge {
   align-self: flex-start;
+  max-width: 100%;
   margin: 0.25rem 0 0;
   padding: 0.15rem 0.6rem;
   font-size: 0.75rem;
   font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
-  border-radius: 999px;
+  border-radius: 12px;
 }
 
 /* ---- place detail ---- */
@@ -749,19 +754,27 @@ h2 {
 .field input[aria-invalid="true"] {
   border-color: var(--warn);
 }
+/* The input always takes the full width; the show/hide toggle is a small text button under it. */
 .password-row {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.25rem 0.5rem;
 }
 .password-row input {
-  flex: 1;
+  flex: 1 1 100%;
+  width: 100%;
   min-width: 0;
 }
-.password-toggle {
-  flex: none;
-  height: 2.6rem;
-  padding: 0 0.9rem;
-  font-size: 0.85rem;
+.password-row .password-toggle {
+  height: auto;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  font-size: 0.9rem;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  text-decoration: underline;
 }
 .signed-in p {
   margin: 0;
@@ -1195,7 +1208,8 @@ section > .lede {
   gap: 0.75rem 1rem;
   margin-top: 1.5rem;
   padding: 0.8rem 0;
-  background: linear-gradient(transparent, var(--paper) 30%);
+  padding-bottom: calc(0.8rem + env(safe-area-inset-bottom));
+  background: var(--paper); /* opaque, so content scrolling under it does not show through */
 }
 .btn-ghost-solid {
   font: inherit;
@@ -1793,11 +1807,17 @@ section > .lede {
 }
 
 /* ---- run log: stats, calls, rounds and prompts that wrap at 360px ---- */
+/* two tiles across on phones, one row of five on desktop */
 .run-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 1.5rem 0 0;
+}
+@media (min-width: 900px) {
+  .run-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 .run-stat {
   min-width: 0;
@@ -1875,4 +1895,26 @@ section > .lede {
 }
 .run-round + .run-round {
   margin-top: 0.5rem;
+}
+
+/* ---- touch and mobile: 16px inputs (no zoom on iOS), 44px targets, safe area ---- */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  button,
+  .btn-primary,
+  .btn-ghost-solid,
+  .btn-link,
+  .btn-link-block,
+  .back-link {
+    min-height: 44px;
+  }
+  .inline-form input,
+  .invite-url {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
