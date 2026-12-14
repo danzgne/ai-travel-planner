@@ -305,3 +305,12 @@ Kept: a test first, then the fix. The SDK rejects the call with its own timeout 
 Changed: nothing.
 Rejected: nothing.
 By hand: nothing.
+
+## 2026-12-15: a rubric audit and the backend fixes it found
+
+Tool: Claude Code (Claude Opus 5.5 auditing and planning, Claude Haiku 5.5 writing the code, Claude Sonnet 5.5 reviewing).
+Asked for: check the deployed project against the PA#3 rubric and fix what would lose points.
+Kept: every fix has its test first. A proposal where the model scores fewer than 8 places is topped up from the shortlist. New contract tests edit a plan as its author and press Save for each rule (closed, lowest cap, travel time, invented place, invented item, rain), and check that the other member still sees nothing. The server now checks rain against the live Open-Meteo forecast, after the contract was changed in its own commit; the command-line agent still reads the data folder. The model writes its reasons in Vietnamese.
+Changed: a browser walk-through showed the agent booking adults on free child and student tickets, because it took the cheapest ticket of a place. The first filter by ticket name still let through tickets priced by a child's height and a ticket for artists; running the choice over all 150 places found them. The implementer had hidden a type error by piping a check into `tail`, then repaired its own unpushed test commit with a fixup and an autosquash rebase, and committed the forecast code before reading its test result; all four checks were rerun afterwards. A real call to Open-Meteo timed out once, so the forecast is refreshed every 10 minutes, not every hour.
+Rejected: reading the live forecast in the command-line agent, since the committed run must be repeatable from the data folder.
+By hand: nothing.
