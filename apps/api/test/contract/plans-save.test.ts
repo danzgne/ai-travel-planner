@@ -277,29 +277,41 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
     expect(retry.get("Idempotent-Replayed")).toBeUndefined();
   });
 
-  it("a 422 stores nothing, releases the lock, and the same (planId, revision) is checked again", async () => {
-    const { author, planId } = await w.solo(() => []);
+  it("a 422 stores nothing and releases the lock; the same (planId, revision) is validated again, not replayed", async () => {
+    const { owner, member, groupId, planId } = await w.crew();
+    await request(w.app)
+      .put(`/v2/groups/${groupId}/members/${member.id}/spending-cap`)
+      .set(as(member.token))
+      .send({ capVnd: 10_000 });
     const first = expectProblem(
-      await w.save(author.token, planId, { revision: 1 }),
+      await w.save(owner.token, planId, { revision: 1 }),
       "plan-invalid",
       422,
     );
-    expect(first.violations).toEqual([
-      { code: "empty-day", pointer: "/stops", detail: expect.any(String) as unknown },
-    ]);
+    expect((first.violations as { code: string }[]).map((v) => v.code)).toContain(
+      "over-member-limit",
+    );
+    const reads = control.places;
     const again = expectProblem(
-      await w.save(author.token, planId, { revision: 1 }),
+      await w.save(owner.token, planId, { revision: 1 }),
       "plan-invalid",
       422,
     );
     expect(again.violations).toEqual(first.violations);
+    expect(control.places).toBeGreaterThan(reads);
     expect(await savedCount(planId)).toBeNull();
-    const fixed = await w.put(author.token, `/v2/plans/${planId}`, {
-      revision: 1,
-      stops: [stopAt([author.id])],
-    });
-    expect(fixed.status).toBe(200);
-    expect((await w.save(author.token, planId, { revision: 2 })).status).toBe(200);
+    expect(await real.savedResponse(planId, 1)).toBeUndefined();
+
+    // Nothing about the plan changes, only the cap: the same key now succeeds.
+    await request(w.app)
+      .put(`/v2/groups/${groupId}/members/${member.id}/spending-cap`)
+      .set(as(member.token))
+      .send({ capVnd: null });
+    const before = control.places;
+    const ok = await w.save(owner.token, planId, { revision: 1 });
+    expect(ok.status).toBe(200);
+    expect(ok.get("Idempotent-Replayed")).toBeUndefined();
+    expect(control.places).toBeGreaterThan(before);
   });
 
   const closed = (id: string): Stop[] => [stopAt([id], { start: "16:30", end: "17:30" })];
@@ -337,7 +349,7 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
     expect(await savedCount(planId)).toBeNull();
   });
 
-  it("422 lists every violation, in plan order", async () => {
+  it("422 lists exactly every violation, in plan order", async () => {
     const { author, planId } = await w.solo((id) => [
       stopAt([id], { start: "16:30", end: "17:30" }),
       stopAt([id], { place: "p999", start: "12:00", end: "13:00" }),
@@ -347,15 +359,13 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
       "plan-invalid",
       422,
     );
-    const codes = (res.violations as { code: string; pointer: string }[]).map(
-      (v) => `${v.code}${v.pointer}`,
+    const found = (res.violations as { code: string; pointer: string }[]).map(
+      ({ code, pointer }) => ({ code, pointer }),
     );
-    expect(codes).toEqual(
-      expect.arrayContaining(["closed/stops/0", "unknown-place/stops/1/place"]),
-    );
-    expect(codes.indexOf("closed/stops/0")).toBeLessThan(
-      codes.indexOf("unknown-place/stops/1/place"),
-    );
+    expect(found).toEqual([
+      { code: "closed", pointer: "/stops/0" },
+      { code: "unknown-place", pointer: "/stops/1/place" },
+    ]);
   });
 
   it("503 validator-unavailable with Retry-After when the data cannot be read; nothing stored, lock released", async () => {

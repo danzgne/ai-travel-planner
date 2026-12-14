@@ -47,11 +47,25 @@ export const stopAt = (who: string[], fields: Partial<Stop> = {}): Stop => ({
 });
 
 const url = "https://ai-travel-planner.example/problems/";
+/** Slug to title: post-plans-save.md section 8 and README.md section 6 (problems.ts). */
+const titles: Record<string, string> = {
+  "invalid-json": "Malformed JSON",
+  validation: "Invalid request",
+  unauthenticated: "Authentication required",
+  "not-plan-author": "Not the plan's author",
+  "not-found": "Not found",
+  "save-in-progress": "Save in progress",
+  "revision-conflict": "Plan has changed",
+  "plan-invalid": "Plan breaks the rules",
+  internal: "Internal error",
+  "validator-unavailable": "Cannot validate now",
+};
 export function expectProblem(res: Response, slug: string, status: number) {
   expect(res.status).toBe(status);
   expect(res.get("Content-Type")).toMatch(/^application\/problem\+json\b/);
-  const body = res.body as { type: string; status: number; detail: string };
+  const body = res.body as { type: string; title: string; status: number; detail: string };
   expect(body.type).toBe(`${url}${slug}`);
+  expect(body.title).toBe(titles[slug]);
   expect(body.status).toBe(status);
   expect(body.detail).not.toMatch(/secret|\n|\/tmp|at .*\.ts/i);
   return res.body as Record<string, unknown> & { detail: string };
