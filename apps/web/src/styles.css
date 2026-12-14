@@ -1775,3 +1775,13 @@ section > .lede {
     flex-wrap: wrap;
   }
 }
+
+/* ---- proposal: summary in the sticky action bar ---- */
+.action-bar .summary {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.action-bar .summary strong {
+  color: var(--ink);
+}
