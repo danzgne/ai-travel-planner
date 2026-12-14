@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { useUser } from "../auth.ts";
+import { useRecent } from "../recent.ts";
 import { api, messageOf, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
 import { PlacePicker } from "../components/PlacePicker.tsx";
@@ -15,6 +17,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_
 export function NewTrip() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const recent = useRecent(useUser()?.id);
   const { places, error: placesError } = usePlaces();
   const [groups, setGroups] = useState<Group[]>([]);
   const [who, setWho] = useState(params.get("group") ?? ""); // "" = individual
@@ -168,6 +171,18 @@ export function NewTrip() {
           {busy ? "Trợ lý có thể mất đến khoảng 90 giây, xin đừng đóng trang." : ""}
         </p>
       </form>
+      {recent.length > 0 && (
+        <nav className="panel narrow" aria-labelledby="recent-heading">
+          <h2 id="recent-heading">Gần đây</h2>
+          <ul>
+            {recent.map((r) => (
+              <li key={r.id}>
+                <Link to={`/${r.kind}s/${r.id}`}>{r.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
     </section>
   );
 }

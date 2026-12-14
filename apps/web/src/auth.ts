@@ -1,3 +1,4 @@
+import { clearRecent } from "./recent.ts";
 import { useMemo, useSyncExternalStore } from "react";
 
 export interface User {
@@ -55,6 +56,8 @@ export async function signOut() {
   } catch {
     // clear locally anyway
   }
+  const id = (JSON.parse(localStorage.getItem("user") ?? "null") as User | null)?.id;
+  if (id) clearRecent(id);
   clearSession();
 }
 

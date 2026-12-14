@@ -27,7 +27,7 @@ The Plan of `README.md` section 3, with `spending` **always** present, as `post-
 `GET /v2/plans/{planId}`:
 
 - **The author** gets the plan **as it is now**: the current revision, which may be newer than the last saved one, with `violations` and `spending` computed now. After a member lowers their cap, the author's Plan shows `over-member-limit`.
-- **Another member of the trip, after a save**, gets the **last saved response**: the stored response of the latest successful Save, byte for byte, as it was when saved. It does not move when the author edits again, when prices change, or when a member changes their cap.
+- **Another member of the trip, after a save**, gets the **last saved response**: the stored response of the latest successful Save, the same JSON as it was when saved. It does not move when the author edits again, when prices change, or when a member changes their cap.
 - **Anyone else**, and any member before the first save: `404 not-found`, as if the plan did not exist.
 
 ## 4. Editing a plan

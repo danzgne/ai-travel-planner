@@ -76,13 +76,19 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
     res.set("Retry-After", String(RETRY_AFTER_SECONDS));
     sendProblem(res, "agent-unavailable", "The planner is not available. Try again shortly.");
   };
-  /** True after sending 429 when the caller has used up their runs. */
-  const limited = (res: Response, userId: string) => {
-    const taken = limiter.take(userId);
-    if (taken.ok) return false;
+  /** Spends one of the caller's runs; `ok` is false when they have none left. */
+  const takeRun = (userId: string) => limiter.take(userId);
+  type Taken = ReturnType<typeof takeRun>;
+  const sendLimited = (res: Response, taken: Taken) => {
+    if (taken.ok) return;
     res.set("Retry-After", String(Math.max(1, Math.ceil(taken.retryAfterMs / 1000))));
     sendProblem(res, "rate-limited", "Too many planner runs. Try again later.");
-    return true;
+  };
+  /** True after sending 429 when the caller has used up their runs. */
+  const limited = (res: Response, userId: string) => {
+    const taken = takeRun(userId);
+    sendLimited(res, taken);
+    return !taken.ok;
   };
   /** The caller's own proposal with its trip, or undefined. */
   const ownProposal = async (id: string, userId: string) => {
@@ -142,8 +148,15 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
       }
       // Once the plan exists the proposal is never released: a retry would make a second plan.
       let planned = false;
+      // Release before an error answer goes out, so a client that retries at once finds it open.
+      // The finally below stays as the net for thrown errors; a second release does nothing.
+      const release = () => store.releaseProposal(proposal.id);
       try {
-        if (limited(res, userId)) return;
+        const taken = takeRun(userId);
+        if (!taken.ok) {
+          await release();
+          return sendLimited(res, taken);
+        }
         const run = await store.run(proposal.runId);
         if (!run) throw new Error("The proposal's run is missing");
         const request = await tripRequestOf(store, trip);
@@ -156,9 +169,11 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
           );
         } catch (error) {
           console.error("agent.schedule failed:", error instanceof Error ? error.message : error);
+          await release();
           return unavailable(res);
         }
         if (!result.ok) {
+          await release();
           return sendProblem(
             res,
             "pin-unschedulable",

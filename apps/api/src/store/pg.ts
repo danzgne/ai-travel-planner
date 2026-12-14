@@ -199,6 +199,7 @@ function storeOn(pool: pg.Pool): Store {
     async createGroup({ name, totalVnd, ownerId }) {
       const id = randomUUID();
       const client = await pool.connect();
+      client.on("error", (e) => console.error("pg client error:", e.message));
       try {
         await client.query("BEGIN");
         await client.query(
@@ -396,6 +397,7 @@ function storeOn(pool: pg.Pool): Store {
     },
     async finishSave(id, revision, response, savedAt) {
       const client = await pool.connect();
+      client.on("error", (e) => console.error("pg client error:", e.message));
       try {
         await client.query("BEGIN");
         const { rowCount } = await client.query(
@@ -474,6 +476,7 @@ export async function createPgStore(
     connectionString: url,
     types: dateAsText,
     max: 5,
+    connectionTimeoutMillis: 10_000,
     ...(schema && { options: `-c search_path=${schema}` }),
   });
   // An idle client dropped by the server must not become an uncaught exception.

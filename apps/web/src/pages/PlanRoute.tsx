@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 import { useUser } from "../auth.ts";
+import { recordRecent, tripLabel } from "../recent.ts";
 import { Stepper } from "../components/Stepper.tsx";
 import { usePlaces } from "../places.ts";
 import { usePlan } from "../usePlan.ts";
@@ -13,6 +15,14 @@ export function PlanRoute() {
   const { plan, setPlan, trip, members, error, reload } = usePlan(planId);
   const { places, byId } = usePlaces();
 
+  // Remember the page for "Gần đây" on /trips/new, once the plan and trip have loaded.
+  const authorId = plan && user?.id === plan.authorId ? plan.authorId : null;
+  const dates = trip?.dates;
+  useEffect(() => {
+    if (authorId && dates)
+      recordRecent(authorId, { kind: "plan", id: planId, label: tripLabel("Lịch trình", dates) });
+  }, [authorId, dates, planId]);
+
   if (error)
     return (
       <div className="status">
@@ -25,6 +35,12 @@ export function PlanRoute() {
   if (!plan || !trip) return <p className="status">Đang tải lịch trình…</p>;
 
   const isAuthor = user?.id === plan.authorId;
+  if (isAuthor)
+    recordRecent(plan.authorId, {
+      kind: "plan",
+      id: plan.id,
+      label: tripLabel("Lịch trình", trip.dates),
+    });
   return (
     <section>
       {isAuthor && <Stepper step={3} />}
