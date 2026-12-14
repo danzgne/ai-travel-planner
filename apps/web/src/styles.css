@@ -692,18 +692,85 @@ h2 {
   cursor: not-allowed;
 }
 .interests {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   border: 0;
   padding: 0;
   margin: 0;
+  min-width: 0;
 }
 .interests legend {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--ink-soft);
   margin-bottom: 0.5rem;
+}
+/* a chip is a real checkbox underneath: the input covers the chip and stays focusable */
+.chip-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding: 0 0.9rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+.chip-check:hover {
+  border-color: #c4b697;
+}
+.chip-check[data-checked] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.chip-check input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.chip-check:has(input:focus-visible) {
+  outline: 3px solid #e08a1e;
+  outline-offset: 3px;
+}
+.chip-check:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.field input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+.password-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.password-row input {
+  flex: 1;
+  min-width: 0;
+}
+.password-toggle {
+  flex: none;
+  height: 2.6rem;
+  padding: 0 0.9rem;
+  font-size: 0.85rem;
+}
+.signed-in p {
+  margin: 0;
+}
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
 }
 .check {
   display: flex;
