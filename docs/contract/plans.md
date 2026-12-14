@@ -51,7 +51,7 @@ The Plan of `README.md` section 3, with `spending` **always** present, as `post-
 
 | Field      | Rule                                                                                                     | Pointer on error                |
 | ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `revision` | integer, at least 1: the revision the author edited                                                      | `/revision`                     |
+| `revision` | integer, at least 1 and at most 2147483647: the revision the author edited                               | `/revision`                     |
 | `stops`    | a list of at most 40 stops of `README.md` section 3                                                      | `/stops`                        |
 | a stop     | `date` a real `YYYY-MM-DD`, `place` and `item` strings, `start` and `end` `HH:MM` (`end` may be `24:00`) | `/stops/0/date`, `/stops/0/end` |
 | `qty`      | integer, at least 1                                                                                      | `/stops/0/items/0/qty`          |
@@ -72,6 +72,7 @@ The Plan of `README.md` section 3, with `spending` **always** present, as `post-
 
 Save is `post-plans-save.md`, unchanged by this file, with these notes on how it is stored:
 
+- `revision` in a Save body is also at most 2147483647 (`400 validation` at `/revision` above it).
 - One save at a time per plan: a second one while the first runs is `409 save-in-progress`. A lock older than 60 seconds is taken to have died and can be taken over.
 - The save writes `savedRevision`, `savedAt`, the stored response and the release of the lock in one transaction. Every other outcome, `4xx` and `5xx` included, releases the lock and stores nothing.
 - The stored response is a copy, never the live plan: editing the plan afterwards does not change a replay.
