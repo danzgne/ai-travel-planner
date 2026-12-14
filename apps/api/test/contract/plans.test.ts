@@ -273,6 +273,27 @@ describe.each(stores)("reading and editing a plan ($name)", (entry) => {
       expect((await w.store.plan(planId))?.revision).toBe(1);
     });
 
+    it.each([2_147_483_648, 3_000_000_000])(
+      "400 validation at /revision for %i, not a 500",
+      async (revision) => {
+        const { author, planId } = await w.solo();
+        const res = await w.put(author.token, `/v2/plans/${planId}`, { revision, stops: [] });
+        expect(expectProblem(res, "validation", 400).errors).toMatchObject([
+          { pointer: "/revision" },
+        ]);
+        expect((await w.store.plan(planId))?.revision).toBe(1);
+      },
+    );
+
+    it("409, not 400, for the largest valid revision", async () => {
+      const { author, planId } = await w.solo();
+      const res = await w.put(author.token, `/v2/plans/${planId}`, {
+        revision: 2_147_483_647,
+        stops: [],
+      });
+      expectProblem(res, "revision-conflict", 409);
+    });
+
     it("400 for more than 40 stops, 200 for exactly 40", async () => {
       const { author, planId } = await w.solo();
       const many = (n: number) => Array.from({ length: n }, () => stopAt([author.id]));

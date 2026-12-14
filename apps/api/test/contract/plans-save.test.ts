@@ -424,6 +424,17 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
     expect((await w.save(author.token, planId, { revision: 2 })).status).toBe(200);
   });
 
+  it.each([2_147_483_648, 3_000_000_000])(
+    "400 validation at /revision for %i, not a 500",
+    async (revision) => {
+      const { author, planId } = await w.solo();
+      const res = await w.save(author.token, planId, { revision });
+      expect(expectProblem(res, "validation", 400).errors).toMatchObject([
+        { pointer: "/revision" },
+      ]);
+    },
+  );
+
   it("the save lock expires after 60 seconds and abortSave frees it", async () => {
     const { planId } = await w.solo();
     const t0 = new Date("2026-12-14T03:00:00Z");
