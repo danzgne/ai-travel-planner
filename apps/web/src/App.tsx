@@ -16,6 +16,7 @@ import { SignIn } from "./pages/SignIn.tsx";
 import { PlaceDetail } from "./pages/PlaceDetail.tsx";
 import { Search } from "./pages/Search.tsx";
 import { NotFound } from "./pages/NotFound.tsx";
+import { RunLogPage } from "./pages/RunLog.tsx";
 
 export function App() {
   const user = useUser();
@@ -157,6 +158,14 @@ export function App() {
             element={
               <RequireUser>
                 <AcceptInvite />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/runs/:runId"
+            element={
+              <RequireUser>
+                <RunLogPage />
               </RequireUser>
             }
           />

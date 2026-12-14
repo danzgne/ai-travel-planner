@@ -1785,3 +1785,88 @@ section > .lede {
 .action-bar .summary strong {
   color: var(--ink);
 }
+
+/* ---- run log: stats, calls, rounds and prompts that wrap at 360px ---- */
+.run-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+}
+.run-stat {
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.run-stat dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.run-stat dd {
+  margin: 0.2rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.run-block {
+  margin-top: 1.5rem;
+  min-width: 0;
+}
+.run-block h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 1rem;
+}
+.run-calls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+.run-calls summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.run-seq {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin-right: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 50%;
+}
+.run-pre {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  max-width: 100%;
+  font:
+    0.8rem/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.run-prompt {
+  margin-top: 0.5rem;
+  min-width: 0;
+}
+.run-prompt summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.run-round + .run-round {
+  margin-top: 0.5rem;
+}
