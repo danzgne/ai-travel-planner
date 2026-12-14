@@ -1,8 +1,17 @@
-import { Link, Route, Routes } from "react-router";
+import { Link, Route, Routes, useNavigate } from "react-router";
+import { RequireUser } from "./components/RequireUser.tsx";
+import { signOut, useUser } from "./auth.ts";
+import { AcceptInvite } from "./pages/AcceptInvite.tsx";
+import { GroupDetail } from "./pages/GroupDetail.tsx";
+import { Groups } from "./pages/Groups.tsx";
+import { Profile } from "./pages/Profile.tsx";
+import { SignIn } from "./pages/SignIn.tsx";
 import { PlaceDetail } from "./pages/PlaceDetail.tsx";
 import { Search } from "./pages/Search.tsx";
 
 export function App() {
+  const user = useUser();
+  const navigate = useNavigate();
   return (
     <>
       <header className="site-header">
@@ -11,7 +20,27 @@ export function App() {
             AI Travel Planner <span>· Sài Gòn</span>
           </Link>
           <nav aria-label="Điều hướng chính">
-            <Link to="/">Tìm địa điểm</Link>
+            <Link to="/" className="nav-search">
+              Tìm địa điểm
+            </Link>
+            {user ? (
+              <>
+                <Link to="/groups">Nhóm</Link>
+                <Link to="/profile">Hồ sơ</Link>
+                <span className="nav-name">{user.displayName}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigate("/", { replace: true });
+                    void signOut();
+                  }}
+                >
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              <Link to="/sign-in">Đăng nhập</Link>
+            )}
           </nav>
         </div>
       </header>
@@ -19,6 +48,39 @@ export function App() {
         <Routes>
           <Route path="/" element={<Search />} />
           <Route path="/places/:placeId" element={<PlaceDetail />} />
+          <Route path="/sign-in" element={<SignIn />} />
+          <Route
+            path="/profile"
+            element={
+              <RequireUser>
+                <Profile />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/groups"
+            element={
+              <RequireUser>
+                <Groups />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/groups/:groupId"
+            element={
+              <RequireUser>
+                <GroupDetail />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/invites/:token"
+            element={
+              <RequireUser>
+                <AcceptInvite />
+              </RequireUser>
+            }
+          />
           <Route
             path="*"
             element={

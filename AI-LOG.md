@@ -251,3 +251,12 @@ Kept: `docs/contract/groups.md` first, then tests run red, then the code, on bot
 Changed: one test line after the red run, a type annotation that lint asked for; no assertion changed. The review found only minor points: the UUID check is written twice and accepts upper case, which the memory store and Postgres treat differently; it moves to one shared lower-case check in the next step. The rest are noted for the final review.
 Rejected: one-time invite links, since four test accounts join through the same link.
 By hand: nothing.
+
+## 2026-12-14: sign-in, profile, groups and invite pages (part A, step 4b)
+
+Tool: Claude Code (Claude Opus 5.5 planning, reviewing and checking in a browser, Claude Sonnet 5.5 writing the code).
+Asked for: the web pages on top of steps C1 and C2: sign in and sign up, a profile with interests, the list of groups, a group's page with each member's cap, the owner's settings and an invite link, and the page that accepts an invite.
+Kept: the token and user in `localStorage`, read through `useSyncExternalStore` so the header changes at once and a sign-out in another tab signs this one out too, with no new dependency. Any `401` clears them. A page that needs an account sends the visitor to sign in and back again, and the way back is kept only when it stays on this site. A member sees a cap form on their own row only, and only the owner sees the group settings. Problem details are turned into Vietnamese text by their `type`, falling back to the `title`. Interests are the 17 words the data uses, with Vietnamese labels.
+Changed: the browser check found that the header overflowed on a phone, because a new rule for the header came after the rule that hid it on small screens, and hiding it would have left a signed-in phone user with no link to the groups. The header now wraps onto two rows. The review found that a double click on "Tạo nhóm" made two groups, which cannot be deleted, so every form that changes data now ignores a second submit while the first runs. It also found that the profile let an 11th interest through to a `400`; that API errors showed in English; that the check on the way back after sign-in let `/\evil.com` through; and that an HTML error page from the host left the group page loading forever. All were fixed and checked again in the browser.
+Rejected: hiding the header links on a phone and adding a menu button, since two short rows fit.
+By hand: nothing.

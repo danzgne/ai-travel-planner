@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ApiError, api } from "../api.ts";
+import { api, messageOf } from "../api.ts";
 import { imageSrc } from "../images.ts";
 import {
   CATEGORY_LABELS,
@@ -62,7 +62,7 @@ export function Search() {
       .then((r) => current && setState({ kind: "ok", places: r.places }))
       .catch((e: unknown) => {
         if (!current) return;
-        const message = e instanceof ApiError ? e.title : "Không kết nối được máy chủ";
+        const message = messageOf(e);
         setState({ kind: "error", message });
       });
     return () => {

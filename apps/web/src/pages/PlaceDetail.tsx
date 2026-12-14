@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, api } from "../api.ts";
+import { api, messageOf } from "../api.ts";
 import { imageSrc } from "../images.ts";
 import { DAYS, DAY_LABELS, KIND_LABELS, categoryGroup } from "../labels.ts";
 
@@ -87,7 +87,7 @@ export function PlaceDetail() {
         if (!current) return;
         setState({
           kind: "error",
-          message: e instanceof ApiError ? e.title : "Không kết nối được máy chủ",
+          message: messageOf(e),
         });
       });
     return () => {
