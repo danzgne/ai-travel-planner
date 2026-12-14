@@ -2,6 +2,8 @@ import { join } from "node:path";
 import express, { type ErrorRequestHandler } from "express";
 import type { Dataset } from "./data/dataset.ts";
 import { authRouter } from "./auth/router.ts";
+import { invitesRouter } from "./groups/invites.ts";
+import { groupsRouter } from "./groups/router.ts";
 import { placesRouter } from "./places/router.ts";
 import { profileRouter } from "./profile/router.ts";
 import { savePlans } from "./plans/save.ts";
@@ -42,6 +44,8 @@ export function createApp(
   options: AppOptions = {},
 ) {
   const app = express();
+  // One proxy hop (Render), so req.protocol is https there.
+  app.set("trust proxy", 1);
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
@@ -60,6 +64,8 @@ export function createApp(
   if (data && store) {
     v2.use(authRouter(store, now));
     v2.use(profileRouter(store, data, now));
+    v2.use(groupsRouter(store, now));
+    v2.use(invitesRouter(store, now, options.publicUrl));
   }
   v2.use((_req, res) => sendNotFound(res));
   v2.use(handleError);

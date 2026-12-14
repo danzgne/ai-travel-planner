@@ -19,6 +19,7 @@ createApp(undefined, {
   webRoot: existsSync(webRoot) ? webRoot : undefined,
   data,
   store,
+  publicUrl: process.env.PUBLIC_URL,
 }).listen(port, () => {
   console.log(`API listening on http://localhost:${port}`);
 });
