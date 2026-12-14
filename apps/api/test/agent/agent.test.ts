@@ -268,3 +268,15 @@ describe("the three limits", () => {
     expect(proposal.places.map((p) => p.place)).toEqual(["a", "b"]);
   });
 });
+
+describe("agent.schedule pins", () => {
+  it("keeps a pinned place even when it has the lowest score", async () => {
+    const { agent } = setup([scored]);
+    const proposal = await agent.propose(trip);
+    const lowest = proposal.places.reduce((low, p) => (p.score < low.score ? p : low));
+    expect(lowest.place).toBe("b");
+    const result = await agent.schedule(trip, proposal, { pinned: [lowest.place], removed: [] });
+    if (!result.ok) throw new Error("expected a draft");
+    expect(result.draft.stops.map((s) => s.place)).toContain(lowest.place);
+  });
+});
