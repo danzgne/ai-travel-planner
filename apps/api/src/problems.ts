@@ -4,13 +4,21 @@ const problems = {
   "invalid-json": [400, "Malformed JSON"],
   validation: [400, "Invalid request"],
   unauthenticated: [401, "Authentication required"],
+  "bad-credentials": [401, "Wrong email or password"],
   "not-plan-author": [403, "Not the plan's author"],
+  "not-own-cap": [403, "Not your spending cap"],
+  "not-group-owner": [403, "Not the group's owner"],
   "not-found": [404, "Not found"],
+  "email-taken": [409, "Email already registered"],
+  "already-confirmed": [409, "Proposal already confirmed"],
   "save-in-progress": [409, "Save in progress"],
   "revision-conflict": [409, "Plan has changed"],
   "plan-invalid": [422, "Plan breaks the rules"],
+  "pin-unschedulable": [422, "Pinned place cannot fit"],
+  "rate-limited": [429, "Too many agent runs"],
   internal: [500, "Internal error"],
   "validator-unavailable": [503, "Cannot validate now"],
+  "agent-unavailable": [503, "Planner unavailable"],
 } as const;
 
 type PointerDetail = { pointer: string; detail: string };
@@ -18,6 +26,7 @@ type Extensions = {
   validation: { errors: PointerDetail[] };
   "plan-invalid": { violations: (PointerDetail & { code: string })[] };
   "revision-conflict": { currentRevision: number };
+  "pin-unschedulable": { places: string[] };
 };
 
 export function sendProblem<Slug extends keyof typeof problems>(

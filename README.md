@@ -51,6 +51,8 @@ npm run dev:web
 
 The first command starts the API on `http://localhost:3000` (set `PORT` to change it). The second starts the web app on `http://localhost:5173`, which sends `/v2` requests to the API.
 
+Without `DATABASE_URL` the API keeps accounts in memory and loses them on restart. For the Postgres store, start one (`docker run -d --name atp-pg -e POSTGRES_PASSWORD=test -p 5433:5432 postgres:17`) and set `DATABASE_URL=postgres://postgres:test@localhost:5433/postgres`. Set `TEST_DATABASE_URL` to the same URL to run the store tests against it as well; CI always does.
+
 To run it as it is deployed, build the web app and start the API, which then serves it:
 
 ```bash
