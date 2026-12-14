@@ -34,7 +34,7 @@ const RAIN_LIMIT = 60;
 const SCORE_SYSTEM =
   "You help a group plan a trip in Ho Chi Minh City. Score each place from 0 to 10 for how well " +
   "it fits the members' interests, give a one-sentence reason from the place's own data, and pick " +
-  "the part of the day that suits it. Use only the place ids you are given.";
+  "the part of the day that suits it. Use only the place ids you are given. Write each reason in Vietnamese.";
 const REPAIR_SYSTEM =
   "A trip plan breaks some rules. Choose places to remove from the plan and places to add from " +
   "the spare list, so that it can keep every rule. Use only the place ids you are given.";
