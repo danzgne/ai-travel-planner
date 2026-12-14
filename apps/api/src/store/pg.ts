@@ -1,10 +1,105 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import type { Member, Store, StoredGroup, User, UserWithHash } from "./types.ts";
+import { CLAIM_TTL_MS } from "./types.ts";
+import type {
+  Member,
+  Store,
+  StoredGroup,
+  StoredPlan,
+  StoredProposal,
+  StoredRun,
+  StoredTrip,
+  User,
+  UserWithHash,
+} from "./types.ts";
 
 const schemaSql = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
 const UNIQUE_VIOLATION = "23505";
+
+/** A `date` stays the plain YYYY-MM-DD string: pg would make a Date at local midnight, a day off in UTC+7. */
+type TypeId = Parameters<typeof pg.types.getTypeParser>[0];
+const dateAsText = {
+  getTypeParser: ((oid: TypeId, format?: "text" | "binary") => {
+    if (oid === pg.types.builtins.DATE) return (value: string) => value;
+    const parser = pg.types.getTypeParser(oid, format) as (value: string) => unknown;
+    return parser;
+  }) as typeof pg.types.getTypeParser,
+};
+
+type TripRow = {
+  id: string;
+  author_id: string;
+  group_id: string | null;
+  as_of: string;
+  dates: string[];
+  hours: { from: string; to: string };
+  starting_point: string;
+  amount_vnd: number | null;
+};
+const toTrip = (r: TripRow): StoredTrip => ({
+  id: r.id,
+  authorId: r.author_id,
+  groupId: r.group_id,
+  asOf: r.as_of,
+  dates: r.dates,
+  hours: r.hours,
+  startingPoint: r.starting_point,
+  amountVnd: r.amount_vnd,
+});
+
+type RunRow = { id: string; trip_id: string; log: StoredRun["log"] };
+const toRun = (r: RunRow): StoredRun => ({ id: r.id, tripId: r.trip_id, log: r.log });
+
+type ProposalRow = {
+  id: string;
+  trip_id: string;
+  places: StoredProposal["places"];
+  warning: StoredProposal["warning"];
+  run_id: string;
+  status: StoredProposal["status"];
+  plan_id: string | null;
+};
+const toProposal = (r: ProposalRow): StoredProposal => ({
+  id: r.id,
+  tripId: r.trip_id,
+  places: r.places,
+  warning: r.warning,
+  runId: r.run_id,
+  status: r.status,
+  planId: r.plan_id,
+});
+
+type PlanRow = {
+  id: string;
+  trip_id: string;
+  author_id: string;
+  revision: number;
+  stops: StoredPlan["stops"];
+  warning: StoredPlan["warning"];
+  run_id: string | null;
+  saved_revision: number | null;
+  saved_at: Date | null;
+};
+const toPlan = (r: PlanRow): StoredPlan => ({
+  id: r.id,
+  tripId: r.trip_id,
+  authorId: r.author_id,
+  revision: r.revision,
+  stops: r.stops,
+  warning: r.warning,
+  runId: r.run_id,
+  savedRevision: r.saved_revision,
+  savedAt: r.saved_at ? r.saved_at.toISOString() : null,
+});
+
+const json = (value: unknown) => (value === null ? null : JSON.stringify(value));
+
+function inserted<T>(rows: T[]): T {
+  const row = rows[0];
+  if (!row) throw new Error("Insert returned no row");
+  return row;
+}
 
 type UserRow = {
   id: string;
@@ -178,6 +273,101 @@ function storeOn(pool: pg.Pool): Store {
       );
       return rows[0]?.group_id;
     },
+    async createTrip(input) {
+      const { rows } = await pool.query<TripRow>(
+        `INSERT INTO trips (id, author_id, group_id, as_of, dates, hours, starting_point, amount_vnd)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [
+          randomUUID(),
+          input.authorId,
+          input.groupId,
+          input.asOf,
+          json(input.dates),
+          json(input.hours),
+          input.startingPoint,
+          input.amountVnd,
+        ],
+      );
+      return toTrip(inserted(rows));
+    },
+    async trip(id) {
+      const { rows } = await pool.query<TripRow>("SELECT * FROM trips WHERE id = $1", [id]);
+      const row = rows[0];
+      return row && toTrip(row);
+    },
+    async hasSavedPlan(tripId) {
+      const { rowCount } = await pool.query(
+        "SELECT 1 FROM plans WHERE trip_id = $1 AND saved_revision IS NOT NULL LIMIT 1",
+        [tripId],
+      );
+      return rowCount === 1;
+    },
+    async createRun(tripId, log) {
+      const { rows } = await pool.query<RunRow>(
+        "INSERT INTO runs (id, trip_id, log) VALUES ($1, $2, $3) RETURNING *",
+        [randomUUID(), tripId, json(log)],
+      );
+      return toRun(inserted(rows));
+    },
+    async run(id) {
+      const { rows } = await pool.query<RunRow>("SELECT * FROM runs WHERE id = $1", [id]);
+      const row = rows[0];
+      return row && toRun(row);
+    },
+    async updateRun(id, log) {
+      await pool.query("UPDATE runs SET log = $2 WHERE id = $1", [id, json(log)]);
+    },
+    async createProposal(input) {
+      const { rows } = await pool.query<ProposalRow>(
+        `INSERT INTO proposals (id, trip_id, places, warning, run_id, status)
+         VALUES ($1, $2, $3, $4, $5, 'open') RETURNING *`,
+        [randomUUID(), input.tripId, json(input.places), json(input.warning), input.runId],
+      );
+      return toProposal(inserted(rows));
+    },
+    async proposal(id) {
+      const { rows } = await pool.query<ProposalRow>("SELECT * FROM proposals WHERE id = $1", [id]);
+      const row = rows[0];
+      return row && toProposal(row);
+    },
+    async claimProposal(id, now) {
+      const staleBefore = new Date(now.getTime() - CLAIM_TTL_MS);
+      const { rowCount } = await pool.query(
+        `UPDATE proposals SET status = 'confirming', claimed_at = $2
+         WHERE id = $1 AND (status = 'open' OR (status = 'confirming' AND claimed_at < $3))`,
+        [id, now, staleBefore],
+      );
+      return rowCount === 1 ? "claimed" : "busy-or-done";
+    },
+    async releaseProposal(id) {
+      const { rowCount } = await pool.query(
+        "UPDATE proposals SET status = 'open', claimed_at = NULL WHERE id = $1 AND status = 'confirming'",
+        [id],
+      );
+      return rowCount === 1;
+    },
+    async finishProposal(id, planId) {
+      const { rowCount } = await pool.query(
+        "UPDATE proposals SET status = 'confirmed', plan_id = $2, claimed_at = NULL WHERE id = $1 AND status = 'confirming'",
+        [id, planId],
+      );
+      return rowCount === 1;
+    },
+    async createPlan(input) {
+      const { rows } = await pool.query<PlanRow>(
+        `INSERT INTO plans (id, trip_id, author_id, revision, stops, warning, run_id)
+         VALUES ($1, $2, $3, 1, $4, $5, $6) RETURNING *`,
+        [
+          randomUUID(),
+          input.tripId,
+          input.authorId,
+          json(input.stops),
+          json(input.warning),
+          input.runId,
+        ],
+      );
+      return toPlan(inserted(rows));
+    },
   };
 }
 
@@ -202,6 +392,7 @@ export async function createPgStore(
   // A startup option, so no connection ever runs a query before its search_path is set.
   const pool = new pg.Pool({
     connectionString: url,
+    types: dateAsText,
     max: 5,
     ...(schema && { options: `-c search_path=${schema}` }),
   });

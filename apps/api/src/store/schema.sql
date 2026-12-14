@@ -66,6 +66,9 @@ CREATE TABLE IF NOT EXISTS proposals (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- When a confirmation claimed the proposal; a stale claim can be taken over (CLAIM_TTL_MS).
+ALTER TABLE proposals ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+
 CREATE TABLE IF NOT EXISTS plans (
   id uuid PRIMARY KEY,
   trip_id uuid NOT NULL REFERENCES trips (id),

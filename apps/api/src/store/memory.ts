@@ -1,5 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { Member, Store, StoredGroup, User, UserWithHash } from "./types.ts";
+import { CLAIM_TTL_MS } from "./types.ts";
+import type {
+  Member,
+  Store,
+  StoredGroup,
+  StoredPlan,
+  StoredProposal,
+  StoredRun,
+  StoredTrip,
+  User,
+  UserWithHash,
+} from "./types.ts";
 
 const plain = (user: UserWithHash): User => ({
   id: user.id,
@@ -17,6 +28,12 @@ export function createMemoryStore(): Store {
     Omit<StoredGroup, "members"> & { caps: Map<string, number | null> }
   >();
   const invites = new Map<string, { groupId: string; expiresAt: Date }>();
+  // Copies in and out, so a caller never holds a row the store changes later.
+  const trips = new Map<string, StoredTrip>();
+  const runs = new Map<string, StoredRun>();
+  const proposals = new Map<string, StoredProposal>();
+  const plans = new Map<string, StoredPlan>();
+  const claimedAt = new Map<string, Date>();
   const view = (id: string): StoredGroup | undefined => {
     const g = groups.get(id);
     if (!g) return undefined;
@@ -106,6 +123,82 @@ export function createMemoryStore(): Store {
     inviteGroup(tokenHash, now) {
       const invite = invites.get(tokenHash);
       return Promise.resolve(invite && invite.expiresAt > now ? invite.groupId : undefined);
+    },
+    createTrip(input) {
+      const trip = { ...structuredClone(input), id: randomUUID() };
+      trips.set(trip.id, trip);
+      return Promise.resolve(structuredClone(trip));
+    },
+    trip(id) {
+      return Promise.resolve(structuredClone(trips.get(id)));
+    },
+    hasSavedPlan(tripId) {
+      const saved = [...plans.values()].some(
+        (p) => p.tripId === tripId && p.savedRevision !== null,
+      );
+      return Promise.resolve(saved);
+    },
+    createRun(tripId, log) {
+      const run = { id: randomUUID(), tripId, log: structuredClone(log) };
+      runs.set(run.id, run);
+      return Promise.resolve(structuredClone(run));
+    },
+    run(id) {
+      return Promise.resolve(structuredClone(runs.get(id)));
+    },
+    updateRun(id, log) {
+      const run = runs.get(id);
+      if (run) runs.set(id, { ...run, log: structuredClone(log) });
+      return Promise.resolve();
+    },
+    createProposal(input) {
+      const proposal: StoredProposal = {
+        ...structuredClone(input),
+        id: randomUUID(),
+        status: "open",
+        planId: null,
+      };
+      proposals.set(proposal.id, proposal);
+      return Promise.resolve(structuredClone(proposal));
+    },
+    proposal(id) {
+      return Promise.resolve(structuredClone(proposals.get(id)));
+    },
+    claimProposal(id, now) {
+      // Synchronous check and set: the memory twin of the one UPDATE ... WHERE of the pg store.
+      const proposal = proposals.get(id);
+      const since = claimedAt.get(id);
+      const stale = since !== undefined && since.getTime() < now.getTime() - CLAIM_TTL_MS;
+      const free = proposal?.status === "open" || (proposal?.status === "confirming" && stale);
+      if (!proposal || !free) return Promise.resolve("busy-or-done");
+      proposals.set(id, { ...proposal, status: "confirming" });
+      claimedAt.set(id, now);
+      return Promise.resolve("claimed");
+    },
+    releaseProposal(id) {
+      const proposal = proposals.get(id);
+      if (proposal?.status !== "confirming") return Promise.resolve(false);
+      proposals.set(id, { ...proposal, status: "open" });
+      claimedAt.delete(id);
+      return Promise.resolve(true);
+    },
+    finishProposal(id, planId) {
+      const proposal = proposals.get(id);
+      if (proposal?.status !== "confirming") return Promise.resolve(false);
+      proposals.set(id, { ...proposal, status: "confirmed", planId });
+      claimedAt.delete(id);
+      return Promise.resolve(true);
+    },
+    createPlan(input) {
+      const plan: StoredPlan = {
+        ...structuredClone(input),
+        id: randomUUID(),
+        revision: 1,
+        savedRevision: null,
+        savedAt: null,
+      };
+      plans.set(plan.id, plan);
+      return Promise.resolve(structuredClone(plan));
     },
   };
 }

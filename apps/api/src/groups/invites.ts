@@ -1,12 +1,12 @@
 import express from "express";
 import { requireUser } from "../auth/require-user.ts";
+import { isUuid } from "../ids.ts";
 import { hashToken, newToken } from "../auth/tokens.ts";
 import { sendNotFound } from "../problems.ts";
 import type { Store } from "../store/types.ts";
 import { groupView } from "./router.ts";
 
 const INVITE_DAYS = 7;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `publicUrl` is the site's address; without it the request's own is used. */
 export function invitesRouter(store: Store, now: () => Date, publicUrl?: string) {
@@ -16,7 +16,7 @@ export function invitesRouter(store: Store, now: () => Date, publicUrl?: string)
   router.post<{ groupId: string }>("/groups/:groupId/invites", signedIn, async (req, res) => {
     const { groupId } = req.params;
     const userId = res.locals.userId as string;
-    if (!uuid.test(groupId) || !(await store.isMember(groupId, userId))) return sendNotFound(res);
+    if (!isUuid(groupId) || !(await store.isMember(groupId, userId))) return sendNotFound(res);
 
     const { token, tokenHash } = newToken();
     const expiresAt = new Date(now().getTime() + INVITE_DAYS * 86_400_000);
