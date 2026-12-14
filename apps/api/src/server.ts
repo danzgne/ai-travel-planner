@@ -17,7 +17,7 @@ const live = createLiveRain({ fetch });
 const data = liveWeather ? withLiveRain(frozen, live) : frozen;
 if (liveWeather) {
   await live.refresh();
-  setInterval(() => void live.refresh(), 3_600_000).unref();
+  setInterval(() => void live.refresh(), 600_000).unref();
 }
 const port = Number(process.env.PORT ?? 3000);
 const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
