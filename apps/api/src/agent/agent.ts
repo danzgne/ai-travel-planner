@@ -28,6 +28,7 @@ type PlaceSummary = {
 
 const SHORTLIST = 20;
 const PROPOSE = 12;
+const MIN_PROPOSE = 8;
 const RAIN_LIMIT = 60;
 
 const SCORE_SYSTEM =
@@ -127,7 +128,11 @@ function pickProposals(
     if (known.has(entry.place) && !picked.has(entry.place)) picked.set(entry.place, entry);
   }
   if (picked.size > 0) {
-    return [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+    const scored = [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+    if (scored.length >= MIN_PROPOSE) return scored;
+    const rest = shortlist.filter((p) => !picked.has(p.id));
+    const topUp = fallbackOf(rest, interests).slice(0, MIN_PROPOSE - scored.length);
+    return [...scored, ...topUp];
   }
   return fallbackOf(shortlist, interests);
 }
