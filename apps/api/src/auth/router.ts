@@ -19,7 +19,7 @@ const signUpBody = z.object({
     .min(1, "Use 1 to 50 characters.")
     .max(50, "Use 1 to 50 characters."),
 });
-const signInBody = z.object({ email, password: z.string().max(128) });
+const signInBody = z.object({ email, password: z.string() });
 
 // Compared against when the email is unknown, so both failures cost one scrypt.
 const unknownUserHash = hashPassword("no such user");

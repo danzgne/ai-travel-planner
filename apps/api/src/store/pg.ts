@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import type { Store, User, UserWithHash } from "./types.ts";
@@ -26,8 +27,8 @@ function storeOn(pool: pg.Pool): Store {
       try {
         const { rows } = await pool.query<UserRow>(
           `INSERT INTO users (id, email, password_hash, display_name)
-           VALUES (gen_random_uuid(), $1, $2, $3) RETURNING *`,
-          [email, passwordHash, displayName],
+           VALUES ($1, $2, $3, $4) RETURNING *`,
+          [randomUUID(), email, passwordHash, displayName],
         );
         const row = rows[0];
         if (!row) throw new Error("Insert returned no row");
@@ -98,6 +99,8 @@ export async function createPgStore(
     max: 5,
     ...(schema && { options: `-c search_path=${schema}` }),
   });
+  // An idle client dropped by the server must not become an uncaught exception.
+  pool.on("error", (error) => console.error("pg pool error:", error.message));
   try {
     await pool.query(schemaSql);
   } catch (error) {

@@ -33,7 +33,7 @@ export function appOn(store: Store) {
 }
 
 let counter = 0;
-export const freshEmail = () => `user${++counter}@example.com`;
+export const freshEmail = () => `fresh${++counter}@example.com`;
 
 export async function signUp(app: ReturnType<typeof appOn>["app"], email = freshEmail()) {
   const res = await request(app)
