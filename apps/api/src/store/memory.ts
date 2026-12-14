@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { CLAIM_TTL_MS } from "./types.ts";
 import type {
   Member,
   Store,
@@ -32,6 +33,7 @@ export function createMemoryStore(): Store {
   const runs = new Map<string, StoredRun>();
   const proposals = new Map<string, StoredProposal>();
   const plans = new Map<string, StoredPlan>();
+  const claimedAt = new Map<string, Date>();
   const view = (id: string): StoredGroup | undefined => {
     const g = groups.get(id);
     if (!g) return undefined;
@@ -162,24 +164,30 @@ export function createMemoryStore(): Store {
     proposal(id) {
       return Promise.resolve(structuredClone(proposals.get(id)));
     },
-    claimProposal(id) {
-      // Synchronous check and set: the memory twin of UPDATE ... WHERE status = open.
+    claimProposal(id, now) {
+      // Synchronous check and set: the memory twin of the one UPDATE ... WHERE of the pg store.
       const proposal = proposals.get(id);
-      if (proposal?.status !== "open") return Promise.resolve("busy-or-done");
+      const since = claimedAt.get(id);
+      const stale = since !== undefined && since.getTime() < now.getTime() - CLAIM_TTL_MS;
+      const free = proposal?.status === "open" || (proposal?.status === "confirming" && stale);
+      if (!proposal || !free) return Promise.resolve("busy-or-done");
       proposals.set(id, { ...proposal, status: "confirming" });
+      claimedAt.set(id, now);
       return Promise.resolve("claimed");
     },
     releaseProposal(id) {
       const proposal = proposals.get(id);
-      if (proposal?.status === "confirming") proposals.set(id, { ...proposal, status: "open" });
-      return Promise.resolve();
+      if (proposal?.status !== "confirming") return Promise.resolve(false);
+      proposals.set(id, { ...proposal, status: "open" });
+      claimedAt.delete(id);
+      return Promise.resolve(true);
     },
     finishProposal(id, planId) {
       const proposal = proposals.get(id);
-      if (proposal?.status === "confirming") {
-        proposals.set(id, { ...proposal, status: "confirmed", planId });
-      }
-      return Promise.resolve();
+      if (proposal?.status !== "confirming") return Promise.resolve(false);
+      proposals.set(id, { ...proposal, status: "confirmed", planId });
+      claimedAt.delete(id);
+      return Promise.resolve(true);
     },
     createPlan(input) {
       const plan: StoredPlan = {

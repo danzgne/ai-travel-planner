@@ -137,10 +137,11 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
       if (!agent) return unavailable(res);
 
       // From here the proposal is ours alone until it is finished or released.
-      if ((await store.claimProposal(proposal.id)) !== "claimed") {
+      if ((await store.claimProposal(proposal.id, now())) !== "claimed") {
         return sendProblem(res, "already-confirmed", "This proposal has already been confirmed.");
       }
-      let finished = false;
+      // Once the plan exists the proposal is never released: a retry would make a second plan.
+      let planned = false;
       try {
         if (limited(res, userId)) return;
         const run = await store.run(proposal.runId);
@@ -174,8 +175,10 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
           warning: draft.warning,
           runId: run.id,
         });
-        await store.finishProposal(proposal.id, plan.id);
-        finished = true;
+        planned = true;
+        if (!(await store.finishProposal(proposal.id, plan.id))) {
+          throw new Error("The proposal was taken over during its confirmation");
+        }
         res
           .status(201)
           .json(
@@ -186,7 +189,7 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
             ),
           );
       } finally {
-        if (!finished) await store.releaseProposal(proposal.id);
+        if (!planned) await store.releaseProposal(proposal.id);
       }
     },
   );

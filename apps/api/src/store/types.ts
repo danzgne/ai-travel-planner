@@ -34,6 +34,9 @@ export type StoredProposal = {
   status: ProposalStatus;
   planId: string | null;
 };
+/** A confirmation older than this is taken to have died (the agent's 90 s cap plus a margin). */
+export const CLAIM_TTL_MS = 120_000;
+
 export type StoredPlan = {
   id: string;
   tripId: string;
@@ -94,12 +97,15 @@ export type Store = {
     runId: string;
   }): Promise<StoredProposal>;
   proposal(id: string): Promise<StoredProposal | undefined>;
-  /** Atomic open to confirming: one caller gets "claimed", every other gets "busy-or-done". */
-  claimProposal(id: string): Promise<"claimed" | "busy-or-done">;
-  /** Confirming back to open, after a failed confirmation. */
-  releaseProposal(id: string): Promise<void>;
-  /** Confirming to confirmed, pointing at the plan. */
-  finishProposal(id: string, planId: string): Promise<void>;
+  /**
+   * Atomic: open, or confirming since before `now` - CLAIM_TTL_MS, becomes confirming since `now`.
+   * One caller gets "claimed", every other gets "busy-or-done".
+   */
+  claimProposal(id: string, now: Date): Promise<"claimed" | "busy-or-done">;
+  /** Confirming back to open, after a failed confirmation. False when it was not confirming. */
+  releaseProposal(id: string): Promise<boolean>;
+  /** Confirming to confirmed, pointing at the plan. False when it was not confirming. */
+  finishProposal(id: string, planId: string): Promise<boolean>;
   /** A new plan at revision 1, never saved. */
   createPlan(input: {
     tripId: string;

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { CLAIM_TTL_MS } from "./types.ts";
 import type {
   Member,
   Store,
@@ -329,24 +330,28 @@ function storeOn(pool: pg.Pool): Store {
       const row = rows[0];
       return row && toProposal(row);
     },
-    async claimProposal(id) {
+    async claimProposal(id, now) {
+      const staleBefore = new Date(now.getTime() - CLAIM_TTL_MS);
       const { rowCount } = await pool.query(
-        "UPDATE proposals SET status = 'confirming' WHERE id = $1 AND status = 'open'",
-        [id],
+        `UPDATE proposals SET status = 'confirming', claimed_at = $2
+         WHERE id = $1 AND (status = 'open' OR (status = 'confirming' AND claimed_at < $3))`,
+        [id, now, staleBefore],
       );
       return rowCount === 1 ? "claimed" : "busy-or-done";
     },
     async releaseProposal(id) {
-      await pool.query(
-        "UPDATE proposals SET status = 'open' WHERE id = $1 AND status = 'confirming'",
+      const { rowCount } = await pool.query(
+        "UPDATE proposals SET status = 'open', claimed_at = NULL WHERE id = $1 AND status = 'confirming'",
         [id],
       );
+      return rowCount === 1;
     },
     async finishProposal(id, planId) {
-      await pool.query(
-        "UPDATE proposals SET status = 'confirmed', plan_id = $2 WHERE id = $1 AND status = 'confirming'",
+      const { rowCount } = await pool.query(
+        "UPDATE proposals SET status = 'confirmed', plan_id = $2, claimed_at = NULL WHERE id = $1 AND status = 'confirming'",
         [id, planId],
       );
+      return rowCount === 1;
     },
     async createPlan(input) {
       const { rows } = await pool.query<PlanRow>(

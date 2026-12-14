@@ -173,7 +173,9 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
       .set(as(owner.token))
       .send({ name: "g", totalVnd: 9 });
     const groupId = (g.body as { id: string }).id;
-    const invite = await request(ctx.app).post(`/v2/groups/${groupId}/invites`).set(as(owner.token));
+    const invite = await request(ctx.app)
+      .post(`/v2/groups/${groupId}/invites`)
+      .set(as(owner.token));
     const url = (invite.body as { url: string }).url;
     const accepted = await request(ctx.app)
       .post(`/v2/invites/${url.slice(url.lastIndexOf("/") + 1)}/accept`)
@@ -378,7 +380,9 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
     }
     expect(writes.plans - mark).toBe(1);
     // Still claimed: a retry is refused rather than making a second plan.
-    expect(((await getProposal(author.token, proposal.id)).body as ProposalJson).status).toBe("confirming");
+    expect(((await getProposal(author.token, proposal.id)).body as ProposalJson).status).toBe(
+      "confirming",
+    );
     expect((await confirm(author.token, proposal.id)).status).toBe(409);
     expect(writes.plans - mark).toBe(1);
   });
@@ -427,7 +431,9 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
       store.claimProposal(proposal.id, t),
     ]);
     expect(claims.sort()).toEqual(["busy-or-done", "claimed"]);
-    expect(await store.claimProposal(proposal.id, new Date(t.getTime() + 119_000))).toBe("busy-or-done");
+    expect(await store.claimProposal(proposal.id, new Date(t.getTime() + 119_000))).toBe(
+      "busy-or-done",
+    );
     expect(await store.claimProposal(proposal.id, new Date(t.getTime() + 121_000))).toBe("claimed");
     await store.releaseProposal(proposal.id);
     expect(await store.claimProposal(proposal.id, t)).toBe("claimed");
