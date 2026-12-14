@@ -260,3 +260,24 @@ Kept: the token and user in `localStorage`, read through `useSyncExternalStore` 
 Changed: the browser check found that the header overflowed on a phone, because a new rule for the header came after the rule that hid it on small screens, and hiding it would have left a signed-in phone user with no link to the groups. The header now wraps onto two rows. The review found that a double click on "Tạo nhóm" made two groups, which cannot be deleted, so every form that changes data now ignores a second submit while the first runs. It also found that the profile let an 11th interest through to a `400`; that API errors showed in English; that the check on the way back after sign-in let `/\evil.com` through; and that an HTML error page from the host left the group page loading forever. All were fixed and checked again in the browser.
 Rejected: hiding the header links on a phone and adding a menu button, since two short rows fit.
 By hand: nothing.
+
+## 2026-12-14: trips, proposals and the first confirmation (part C, step 3)
+
+Tool: Claude Code (Claude Opus 5.5 planning and reviewing, Claude Sonnet 5.5 writing the code).
+Asked for: the HTTP side of part B's agent. A trip (dates, hours, starting point, budget), a proposal from the agent, and the first confirmation, where the author pins or removes places and gets a draft plan. Also each run's tool log, following the new `docs/contract/trips.md`.
+Kept:
+- The trip request the agent gets is built when it is needed, from the group's current members, caps and interests. It holds user ids and interest words only, never a name or email; a test checks what the fake agent received.
+- The proposal keeps its run log as a run row. The confirmation passes that log back to the agent, so the 12-call, 2-round and 90-second limits count across both steps, and the same row is updated.
+- Confirming is guarded by an atomic `UPDATE … WHERE status = 'open'`. A second confirmation gets `409 already-confirmed`, and a failure puts the proposal back to `open`.
+- Every user gets 10 agent runs an hour (`429` with `Retry-After`).
+- With no model key the server starts without an agent and answers `503 agent-unavailable`.
+- Postgres now returns a `date` column as the plain `YYYY-MM-DD` it stores. By default `pg` turned it into local midnight, which is the day before in UTC+7.
+- One lower-case UUID check now guards every id in a path, so the two stores agree and Postgres never sees a malformed id.
+Changed:
+- The review found that no test showed another member of the group being refused the author's proposal and run log. A test title claimed it, but the test only used a stranger.
+- It also found that a server restarting in the middle of a confirmation would leave the proposal stuck in `confirming` forever. Render's deploys restart the instance, so this can really happen. A claim older than 120 s, the agent's 90 s cap plus a margin, can now be taken over.
+- A confirmation whose last step failed after the plan was written no longer reopens the proposal, which would have let a retry make a second plan.
+- The double-confirmation test now holds the first request inside the agent, so it really tests two at once.
+Rejected:
+- Only documenting the stuck `confirming` case. A wizard with no way forward is worse than one extra column.
+By hand: nothing.
