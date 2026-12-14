@@ -290,8 +290,10 @@ describe.each(stores)("reading and editing a plan ($name)", (entry) => {
       const res = await w.put(author.token, `/v2/plans/${planId}`, {
         revision: 1,
         stops: [
+          stopAt([author.id], { place: "p999" }),
           stopAt([author.id], {
-            place: "p999",
+            start: "12:00",
+            end: "13:00",
             items: [{ item: "zzz", qty: 1, for: [author.id] }],
           }),
         ],

@@ -57,9 +57,6 @@ export function expectProblem(res: Response, slug: string, status: number) {
   return res.body as Record<string, unknown> & { detail: string };
 }
 
-type Ctx = ReturnType<typeof appOn>;
-export type Person = { token: string; id: string };
-
 export function world(store: Store, dataset: Dataset = planData) {
   const ctx = appOn(store, undefined, dataset);
   const { app } = ctx;

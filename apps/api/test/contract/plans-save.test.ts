@@ -155,7 +155,7 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
       revision: 1,
       status: "saved",
       savedRevision: 1,
-      savedAt: expect.stringMatching(utc),
+      savedAt: expect.stringMatching(utc) as unknown,
       stops: [
         stopAt([owner.id, member.id], {
           items: [
@@ -222,7 +222,7 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
     const original = await w.save(author.token, planId, { revision: 1 });
     await w.put(author.token, `/v2/plans/${planId}`, { revision: 1, stops: [] });
     const first = await w.save(author.token, planId, { revision: 1 });
-    first.body.stops = [];
+    (first.body as { stops: unknown[] }).stops = [];
     const second = await w.save(author.token, planId, { revision: 1 });
     expect(second.body).toEqual(original.body);
   });
@@ -285,7 +285,7 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
       422,
     );
     expect(first.violations).toEqual([
-      { code: "empty-day", pointer: "/stops", detail: expect.any(String) },
+      { code: "empty-day", pointer: "/stops", detail: expect.any(String) as unknown },
     ]);
     const again = expectProblem(
       await w.save(author.token, planId, { revision: 1 }),
@@ -333,7 +333,7 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
       "plan-invalid",
       422,
     );
-    expect(res.violations).toContainEqual({ code, pointer, detail: expect.any(String) });
+    expect(res.violations).toContainEqual({ code, pointer, detail: expect.any(String) as unknown });
     expect(await savedCount(planId)).toBeNull();
   });
 
