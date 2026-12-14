@@ -56,22 +56,29 @@ type Values = Record<Field, string>;
 
 const thumbSrc = (p: PlaceSummary) => (p.image ? imageSrc(p.image.page, 320) : null);
 
+// A hand-typed price level must be 1 to 4; anything else is ignored, not sent.
+const priceOf = (raw: string | null): string => {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 4 ? String(n) : "";
+};
+
 const valuesOf = (params: URLSearchParams): Values => ({
   type: params.get("type") ?? "",
   district: params.get("district") ?? "",
   setting: params.get("setting") ?? "",
   day: params.get("day") ?? "",
   time: params.get("time") ?? "",
-  priceLevel: params.get("priceLevel") ?? "",
+  priceLevel: priceOf(params.get("priceLevel")),
 });
 
-// Only the filter fields, so typing a name never sends a request.
+// Only the filter fields, so typing a name never sends a request. The API takes a time only with a day.
 function apiSearch(params: URLSearchParams): string {
   const next = new URLSearchParams();
   for (const f of API_FIELDS) {
-    const v = params.get(f);
+    const v = f === "priceLevel" ? priceOf(params.get(f)) : (params.get(f) ?? "");
     if (v) next.set(f, v);
   }
+  if (!next.has("day")) next.delete("time");
   return next.toString();
 }
 
@@ -91,11 +98,11 @@ function chipsOf(params: URLSearchParams): { key: string; label: string }[] {
   if (setting) {
     chips.push({ key: "setting", label: setting === "indoor" ? "Trong nhà" : "Ngoài trời" });
   }
+  // Day and time are one filter: a chip only when both are set, and it removes both.
   const day = params.get("day");
-  if (day) chips.push({ key: "day", label: DAY_LABELS[day] ?? day });
   const time = params.get("time");
-  if (time) chips.push({ key: "time", label: `Lúc ${time}` });
-  const price = Number(params.get("priceLevel"));
+  if (day && time) chips.push({ key: "daytime", label: `${DAY_LABELS[day] ?? day} lúc ${time}` });
+  const price = Number(priceOf(params.get("priceLevel")));
   if (price)
     chips.push({ key: "priceLevel", label: `${"₫".repeat(price)} · ${PRICE_LABELS[price]}` });
   const q = params.get("q");
@@ -206,6 +213,12 @@ export function Search() {
   const [notice, setNotice] = useState<{ query: string; text: string } | null>(null);
   const query = apiSearch(params);
   const name = params.get("q") ?? "";
+  // The name box keeps its own text while typing (so the caret and IME composition are not reset);
+  // the URL follows it, and a change of the URL itself (Back, clear, a chip) puts the text back.
+  const [nameText, setNameText] = useState(name);
+  useEffect(() => {
+    setNameText(name);
+  }, [name]);
   const shown = shownFrom(location.state);
 
   useEffect(() => {
@@ -252,6 +265,7 @@ export function Search() {
   }
 
   function onName(value: string) {
+    setNameText(value);
     const next = new URLSearchParams(params);
     if (value) next.set("q", value);
     else next.delete("q");
@@ -260,7 +274,12 @@ export function Search() {
 
   function removeChip(key: string) {
     const next = new URLSearchParams(params);
-    next.delete(key);
+    if (key === "daytime") {
+      next.delete("day");
+      next.delete("time");
+    } else {
+      next.delete(key);
+    }
     go(next);
   }
 
@@ -328,7 +347,7 @@ export function Search() {
             <span>Tìm theo tên</span>
             <input
               type="search"
-              value={name}
+              value={nameText}
               onChange={(e) => onName(e.target.value)}
               placeholder="Ví dụ: chợ, bảo tàng"
               autoComplete="off"

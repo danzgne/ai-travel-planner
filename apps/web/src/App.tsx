@@ -79,6 +79,10 @@ export function App() {
             className="site-nav"
             aria-label="Điều hướng chính"
             data-open={menuOpen || undefined}
+            onClick={(e) => {
+              // A link to the current page does not change the path, so any link click closes the menu.
+              if ((e.target as Element).closest("a")) setMenuOpen(false);
+            }}
           >
             <NavLink to="/" end>
               Tìm địa điểm
