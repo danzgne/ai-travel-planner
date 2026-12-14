@@ -1,12 +1,12 @@
 import express from "express";
 import { z } from "zod";
 import { requireUser } from "../auth/require-user.ts";
+import { isUuid } from "../ids.ts";
 import { readJsonObject, sendIssues } from "../body.ts";
 import { sendNotFound, sendProblem } from "../problems.ts";
 import type { Store, StoredGroup } from "../store/types.ts";
 
 const MAX_VND = 1_000_000_000;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const vndMessage = "Use a whole number of dong from 0 to 1,000,000,000.";
 
 const vnd = z.number(vndMessage).int(vndMessage).min(0, vndMessage).max(MAX_VND, vndMessage);
@@ -27,7 +27,7 @@ export function groupsRouter(store: Store, now: () => Date) {
 
   /** True when `userId` is a member of `groupId`; ids that are not UUIDs match nothing. */
   const isMember = (groupId: string, userId: string) =>
-    uuid.test(groupId) && uuid.test(userId) ? store.isMember(groupId, userId) : false;
+    isUuid(groupId) && isUuid(userId) ? store.isMember(groupId, userId) : false;
 
   router.post("/groups", signedIn, async (req, res) => {
     const body = await readJsonObject(req, res);
