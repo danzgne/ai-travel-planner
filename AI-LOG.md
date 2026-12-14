@@ -265,19 +265,7 @@ By hand: nothing.
 
 Tool: Claude Code (Claude Opus 5.5 planning and reviewing, Claude Sonnet 5.5 writing the code).
 Asked for: the HTTP side of part B's agent. A trip (dates, hours, starting point, budget), a proposal from the agent, and the first confirmation, where the author pins or removes places and gets a draft plan. Also each run's tool log, following the new `docs/contract/trips.md`.
-Kept:
-- The trip request the agent gets is built when it is needed, from the group's current members, caps and interests. It holds user ids and interest words only, never a name or email; a test checks what the fake agent received.
-- The proposal keeps its run log as a run row. The confirmation passes that log back to the agent, so the 12-call, 2-round and 90-second limits count across both steps, and the same row is updated.
-- Confirming is guarded by an atomic `UPDATE … WHERE status = 'open'`. A second confirmation gets `409 already-confirmed`, and a failure puts the proposal back to `open`.
-- Every user gets 10 agent runs an hour (`429` with `Retry-After`).
-- With no model key the server starts without an agent and answers `503 agent-unavailable`.
-- Postgres now returns a `date` column as the plain `YYYY-MM-DD` it stores. By default `pg` turned it into local midnight, which is the day before in UTC+7.
-- One lower-case UUID check now guards every id in a path, so the two stores agree and Postgres never sees a malformed id.
-Changed:
-- The review found that no test showed another member of the group being refused the author's proposal and run log. A test title claimed it, but the test only used a stranger.
-- It also found that a server restarting in the middle of a confirmation would leave the proposal stuck in `confirming` forever. Render's deploys restart the instance, so this can really happen. A claim older than 120 s, the agent's 90 s cap plus a margin, can now be taken over.
-- A confirmation whose last step failed after the plan was written no longer reopens the proposal, which would have let a retry make a second plan.
-- The double-confirmation test now holds the first request inside the agent, so it really tests two at once.
-Rejected:
-- Only documenting the stuck `confirming` case. A wizard with no way forward is worse than one extra column.
+Kept: the trip request the agent gets is built when it is needed, from the group's current members, caps and interests, and holds user ids and interest words only, never a name or email; a test checks what the fake agent received. The proposal keeps its run log as a run row, and the confirmation passes that log back to the agent, so the 12-call, 2-round and 90-second limits count across both steps and the same row is updated. Confirming is guarded by an atomic `UPDATE … WHERE status = 'open'`: a second confirmation gets `409 already-confirmed`, and a failure puts the proposal back to `open`. Every user gets 10 agent runs an hour (`429` with `Retry-After`). With no model key the server starts without an agent and answers `503 agent-unavailable`. Postgres now returns a `date` column as the plain `YYYY-MM-DD` it stores; by default `pg` turned it into local midnight, which is the day before in UTC+7. One lower-case UUID check now guards every id in a path, so the two stores agree and Postgres never sees a malformed id.
+Changed: the review found that no test showed another member of the group being refused the author's proposal and run log (a test title claimed it, but the test only used a stranger), and that a server restarting in the middle of a confirmation would leave the proposal stuck in `confirming` forever. Render's deploys restart the instance, so this can really happen; a claim older than 120 s (the agent's 90 s cap plus a margin) can now be taken over. A confirmation whose last step failed after the plan was written no longer reopens the proposal, which would have let a retry make a second plan. The double-confirmation test now holds the first request inside the agent, so it really tests two at once.
+Rejected: only documenting the stuck `confirming` case, since a wizard with no way forward is worse than one extra column.
 By hand: nothing.
