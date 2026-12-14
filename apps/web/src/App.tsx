@@ -11,6 +11,7 @@ import { Profile } from "./pages/Profile.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { PlaceDetail } from "./pages/PlaceDetail.tsx";
 import { Search } from "./pages/Search.tsx";
+import { NotFound } from "./pages/NotFound.tsx";
 
 export function App() {
   const user = useUser();
@@ -109,15 +110,7 @@ export function App() {
               </RequireUser>
             }
           />
-          <Route
-            path="*"
-            element={
-              <div className="status">
-                <h1>Không tìm thấy trang</h1>
-                <Link to="/">← Quay lại tìm địa điểm</Link>
-              </div>
-            }
-          />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <footer className="site-footer">

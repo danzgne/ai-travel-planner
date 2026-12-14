@@ -1230,3 +1230,65 @@ section > .lede {
 .warn-box p {
   margin: 0;
 }
+
+/* ---- loading, error, empty and not-found states ---- */
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.state-error {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.state-error p {
+  margin: 0;
+}
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.75rem;
+}
+.back-link {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.empty-state {
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
+.empty-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+.empty-body {
+  margin-top: 0.75rem;
+}
+.not-found h1 {
+  font-size: clamp(1.8rem, 1.2rem + 2vw, 2.6rem);
+  margin-bottom: 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
