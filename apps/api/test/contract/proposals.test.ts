@@ -37,6 +37,9 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
   let fake: ReturnType<typeof fakeAgent>;
   let throwOn: { propose: boolean; schedule: boolean };
   let unschedulable: string[];
+  /** While set, the fake `schedule` waits for it: a confirmation stays in flight. */
+  let gate: Promise<void> | null;
+  let failFinish: boolean;
   let writes: { runs: number; proposals: number; plans: number };
 
   beforeAll(async () => {
@@ -47,18 +50,21 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
       createRun: (...args) => (writes.runs++, real.createRun(...args)),
       createProposal: (...args) => (writes.proposals++, real.createProposal(...args)),
       createPlan: (...args) => (writes.plans++, real.createPlan(...args)),
+      finishProposal: (...args) =>
+        failFinish ? Promise.reject(new Error("db down")) : real.finishProposal(...args),
     };
     throwOn = { propose: false, schedule: false };
     unschedulable = [];
+    gate = null;
+    failFinish = false;
     fake = fakeAgent({
       propose: () =>
         throwOn.propose ? Promise.reject(new Error("model down")) : Promise.resolve(proposalOf()),
-      schedule: (trip, proposal) => {
-        if (throwOn.schedule) return Promise.reject(new Error("model down"));
-        if (unschedulable.length > 0) {
-          return Promise.resolve({ ok: false, unschedulablePins: [...unschedulable] });
-        }
-        return Promise.resolve({
+      schedule: async (trip, proposal) => {
+        if (throwOn.schedule) throw new Error("model down");
+        if (unschedulable.length > 0) return { ok: false, unschedulablePins: [...unschedulable] };
+        await gate;
+        return {
           ok: true,
           draft: {
             stops: stopsOn(trip.dates[0] ?? ""),
@@ -66,7 +72,7 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
             warning: { code: "repair-limit", detail: "the run used both repair rounds" },
             run: { ...proposal.run, repairRounds: 2 },
           },
-        });
+        };
       },
     });
     ctx = appOn(store, fake.agent);
@@ -145,7 +151,7 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
     }
   });
 
-  it("hides a trip's proposal and run from a member who is not the author, and from strangers", async () => {
+  it("hides a proposal and its run from a stranger, and from unknown or upper-case ids", async () => {
     const { tripId, proposal } = await open();
     const stranger = await signUp(ctx.app);
     expect((await propose(stranger.token, tripId)).status).toBe(404);
@@ -157,6 +163,38 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
       expect((await getRun(stranger.token, id)).status).toBe(404);
     }
     expect((await request(ctx.app).get(`/v2/proposals/${proposal.id}`)).status).toBe(401);
+  });
+
+  it("hides a group trip's proposal and run from a member who is not the author", async () => {
+    const owner = await signUp(ctx.app);
+    const member = await signUp(ctx.app);
+    const g = await request(ctx.app)
+      .post("/v2/groups")
+      .set(as(owner.token))
+      .send({ name: "g", totalVnd: 9 });
+    const groupId = (g.body as { id: string }).id;
+    const invite = await request(ctx.app).post(`/v2/groups/${groupId}/invites`).set(as(owner.token));
+    const url = (invite.body as { url: string }).url;
+    const accepted = await request(ctx.app)
+      .post(`/v2/invites/${url.slice(url.lastIndexOf("/") + 1)}/accept`)
+      .set(as(member.token));
+    expect(accepted.status).toBe(200);
+    const tripId = await newTrip(ctx.app, owner.token, { ...individual, groupId, amountVnd: null });
+    const proposal = (await propose(owner.token, tripId)).body as ProposalJson;
+    expect(proposal.status).toBe("open");
+
+    const answers = [
+      await propose(member.token, tripId),
+      await getProposal(member.token, proposal.id),
+      await getRun(member.token, proposal.runId),
+      await confirm(member.token, proposal.id),
+    ];
+    for (const res of answers) {
+      expect(res.status).toBe(404);
+      expect((res.body as Problem).type).toBe(problem("not-found"));
+    }
+    const after = await getProposal(owner.token, proposal.id);
+    expect((after.body as ProposalJson).status).toBe("open");
   });
 
   it("the 11th run within an hour is 429 with Retry-After in seconds", async () => {
@@ -298,8 +336,56 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
     expect((await confirm(author.token, proposal.id)).status).toBe(201);
   });
 
-  it("two confirms at once: one 201, one 409 already-confirmed; a later one is 409 too", async () => {
+  it("a second confirm while the first is in flight is 409; the first then gets 201", async () => {
     const { author, proposal } = await open();
+    const mark = writes.plans;
+    const calls = fake.scheduled.length;
+    let release: () => void = () => undefined;
+    gate = new Promise<void>((resolve) => (release = resolve));
+    try {
+      const first = confirm(author.token, proposal.id).then((r) => r);
+      for (let i = 0; i < 200 && fake.scheduled.length === calls; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(fake.scheduled.length).toBe(calls + 1); // the first one is inside the agent
+
+      const second = await confirm(author.token, proposal.id);
+      expect(second.status).toBe(409);
+      expect((second.body as Problem).type).toBe(problem("already-confirmed"));
+      expect(fake.scheduled.length).toBe(calls + 1);
+      expect(writes.plans).toBe(mark);
+
+      release();
+      expect((await first).status).toBe(201);
+    } finally {
+      release();
+      gate = null;
+    }
+    expect(writes.plans - mark).toBe(1);
+    expect((await confirm(author.token, proposal.id)).status).toBe(409);
+  });
+
+  it("a failure after the plan exists never reopens the proposal", async () => {
+    const { author, proposal } = await open();
+    const mark = writes.plans;
+    failFinish = true;
+    try {
+      const res = await confirm(author.token, proposal.id);
+      expect(res.status).toBe(500);
+      expect(JSON.stringify(res.body)).not.toContain("db down");
+    } finally {
+      failFinish = false;
+    }
+    expect(writes.plans - mark).toBe(1);
+    // Still claimed: a retry is refused rather than making a second plan.
+    expect(((await getProposal(author.token, proposal.id)).body as ProposalJson).status).toBe("confirming");
+    expect((await confirm(author.token, proposal.id)).status).toBe(409);
+    expect(writes.plans - mark).toBe(1);
+  });
+
+  it("two confirms fired together: one 201, one 409, one plan", async () => {
+    const { author, proposal } = await open();
+    const mark = writes.plans;
     const results = await Promise.all([
       confirm(author.token, proposal.id),
       confirm(author.token, proposal.id),
@@ -307,15 +393,44 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     const loser = results.find((r) => r.status === 409);
     expect((loser?.body as Problem).type).toBe(problem("already-confirmed"));
-    expect((await confirm(author.token, proposal.id)).status).toBe(409);
-    expect(writes.plans).toBeGreaterThan(0);
+    expect(writes.plans - mark).toBe(1);
   });
 
-  it("only one plan is created by two confirms at once", async () => {
+  it("a confirmation that never finished frees the proposal after 120 seconds", async () => {
     const { author, proposal } = await open();
-    const mark = writes.plans;
-    await Promise.all([confirm(author.token, proposal.id), confirm(author.token, proposal.id)]);
-    expect(writes.plans - mark).toBe(1);
+    const claimedAt = ctx.clock.now;
+    const at = (seconds: number) => new Date(claimedAt.getTime() + seconds * 1000);
+    // A crash mid-confirm: claimed, never finished, never released.
+    expect(await store.claimProposal(proposal.id, claimedAt)).toBe("claimed");
+    try {
+      ctx.clock.now = at(119);
+      expect((await confirm(author.token, proposal.id)).status).toBe(409);
+      expect(((await getProposal(author.token, proposal.id)).body as ProposalJson).status).toBe(
+        "confirming",
+      );
+      ctx.clock.now = at(121);
+      const res = await confirm(author.token, proposal.id);
+      expect(res.status).toBe(201);
+      expect(((await getProposal(author.token, proposal.id)).body as ProposalJson).status).toBe(
+        "confirmed",
+      );
+    } finally {
+      ctx.clock.now = claimedAt;
+    }
+  });
+
+  it("claimProposal: one winner among open claims; a fresh claim blocks, a stale one is retaken", async () => {
+    const { proposal } = await open();
+    const t = new Date("2026-12-14T03:00:00Z");
+    const claims = await Promise.all([
+      store.claimProposal(proposal.id, t),
+      store.claimProposal(proposal.id, t),
+    ]);
+    expect(claims.sort()).toEqual(["busy-or-done", "claimed"]);
+    expect(await store.claimProposal(proposal.id, new Date(t.getTime() + 119_000))).toBe("busy-or-done");
+    expect(await store.claimProposal(proposal.id, new Date(t.getTime() + 121_000))).toBe("claimed");
+    await store.releaseProposal(proposal.id);
+    expect(await store.claimProposal(proposal.id, t)).toBe("claimed");
   });
 
   it("an unschedulable pin is 422 with places, the proposal stays open, then confirms without it", async () => {
