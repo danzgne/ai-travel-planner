@@ -1,0 +1,53 @@
+// Vietnamese labels for the codes the API returns. Category labels match `category_vi` in data/places.json.
+export const CATEGORY_LABELS: Record<string, string> = {
+  museum: "Bảo tàng",
+  landmark: "Địa danh & công trình",
+  religious_site: "Chùa, nhà thờ, đền",
+  art_culture: "Nghệ thuật, workshop & show",
+  park_nature: "Công viên & thiên nhiên",
+  entertainment: "Vui chơi giải trí",
+  shopping_mall: "Trung tâm thương mại",
+  nightlife: "Bar & về đêm",
+  market: "Chợ",
+  street_food: "Ăn vặt & quán bình dân",
+  restaurant: "Nhà hàng",
+  cafe: "Cà phê & trà",
+};
+
+const CATEGORY_GROUPS: Record<string, string> = {
+  museum: "culture",
+  landmark: "culture",
+  religious_site: "culture",
+  art_culture: "culture",
+  park_nature: "nature",
+  entertainment: "fun",
+  shopping_mall: "fun",
+  nightlife: "fun",
+  market: "food",
+  street_food: "food",
+  restaurant: "food",
+  cafe: "food",
+};
+
+export const categoryLabel = (code: string) => CATEGORY_LABELS[code] ?? code;
+export const categoryGroup = (code: string) => CATEGORY_GROUPS[code] ?? "culture";
+
+export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export const DAY_LABELS: Record<string, string> = {
+  mon: "Thứ 2",
+  tue: "Thứ 3",
+  wed: "Thứ 4",
+  thu: "Thứ 5",
+  fri: "Thứ 6",
+  sat: "Thứ 7",
+  sun: "Chủ nhật",
+};
+
+export const PRICE_LABELS = ["", "Rẻ", "Vừa phải", "Khá cao", "Cao cấp"];
+
+export const KIND_LABELS: Record<string, string> = {
+  food: "Món ăn",
+  drink: "Đồ uống",
+  ticket: "Vé",
+  service: "Dịch vụ",
+};

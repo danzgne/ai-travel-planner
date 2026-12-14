@@ -224,3 +224,12 @@ Kept: the first run failed one request. `d02` came back with 0 stops (`EMPTY_DAY
 Changed: the local paths in `runs/dev/eval.txt` are made relative to the repo root before committing; nothing else in the report.
 Rejected: rerunning `d02` alone from a scratch script to see the model's reply, since AGENTS.md forbids calling the paid API from a script; the tool log was enough to find the cause.
 By hand: approving each real run.
+
+## 2026-12-14: a designed look for the search and place pages (part A, step 4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the search and place pages looked unstyled; give them a real design.
+Kept: a travel-guidebook look: warm paper background, Playfair Display headings with Be Vietnam Pro text (Google Fonts, Vietnamese subset), one colour per group of categories (culture, nature, food, fun). All labels are in Vietnamese; category labels match `category_vi` in `data/places.json`. Search results are cards with the summary's first photo, the district and the price level as ₫ marks. The place page has a cover photo with the name over it, the description, address, menu with dotted leaders and photos on the left, and opening hours (today highlighted) and the map in a sticky side column. Checked in the browser at desktop and 375 px wide.
+Changed: `data/` has photo credits but no `images/` folder, so a photo whose page is not on Wikimedia Commons cannot be shown. Such places get a block in their group's colour with the name's first letter, as `data/README.md` suggests, and their credits are not listed since no photo is shown. A first version coloured every card green, because `.results li` set the group colour with a higher specificity than `[data-group]`; the default now sits on `[data-group]` itself.
+Rejected: changing `GET /v2/places` to send more fields; the page uses only what the contract returns.
+By hand: nothing.

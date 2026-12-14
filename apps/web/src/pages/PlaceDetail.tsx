@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { ApiError, api } from "../api.ts";
+import { imageSrc } from "../images.ts";
+import { DAYS, DAY_LABELS, KIND_LABELS, categoryGroup } from "../labels.ts";
 
 interface Credit {
   file: string;
@@ -14,6 +16,7 @@ interface Place {
   id: string;
   name: string;
   nameEn: string | null;
+  category: string;
   categoryVi: string;
   district: string;
   address: string;
@@ -27,17 +30,48 @@ interface Place {
   candidate: boolean;
 }
 
-const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const vnd = new Intl.NumberFormat("vi-VN");
+const JS_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 type State =
   { kind: "loading" } | { kind: "ok"; place: Place } | { kind: "error"; message: string };
 
-function imageSrc(page: string): string | null {
-  const i = page.indexOf("/wiki/File:");
-  if (i < 0) return null;
-  const name = page.slice(i + "/wiki/File:".length);
-  return `https://commons.wikimedia.org/wiki/Special:FilePath/${name}?width=640`;
+function CreditLine({ img }: { img: Credit }) {
+  return (
+    <>
+      {img.author}, {img.licenseUrl ? <a href={img.licenseUrl}>{img.license}</a> : img.license},{" "}
+      <a href={img.page}>Wikimedia Commons</a>
+    </>
+  );
+}
+
+function Hours({ place }: { place: Place }) {
+  const today = JS_DAYS[new Date().getDay()];
+  if (!place.hours) return <p className="muted">Chưa có giờ mở cửa.</p>;
+  return (
+    <table className="hours">
+      <tbody>
+        {DAYS.map((d) => {
+          const slots = place.hours?.[d] ?? [];
+          return (
+            <tr key={d} className={d === today ? "today" : undefined}>
+              <th scope="row">
+                {DAY_LABELS[d]}
+                {d === today && <span className="visually-hidden"> (hôm nay)</span>}
+              </th>
+              <td>
+                {slots.length === 0 ? (
+                  <span className="closed">Đóng cửa</span>
+                ) : (
+                  slots.map(([a, b]) => `${a}–${b}`).join(", ")
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 }
 
 export function PlaceDetail() {
@@ -53,7 +87,7 @@ export function PlaceDetail() {
         if (!current) return;
         setState({
           kind: "error",
-          message: e instanceof ApiError ? e.title : "Could not reach the server",
+          message: e instanceof ApiError ? e.title : "Không kết nối được máy chủ",
         });
       });
     return () => {
@@ -61,93 +95,125 @@ export function PlaceDetail() {
     };
   }, [placeId]);
 
-  if (state.kind === "loading") return <p>Loading…</p>;
-  if (state.kind === "error") return <p role="alert">{state.message}</p>;
+  if (state.kind === "loading") return <p className="status">Đang tải…</p>;
+  if (state.kind === "error")
+    return (
+      <div className="status">
+        <p role="alert" className="status-error">
+          {state.message}
+        </p>
+        <Link to="/">← Quay lại danh sách</Link>
+      </div>
+    );
+
   const p = state.place;
   const bbox = [p.lon - 0.005, p.lat - 0.003, p.lon + 0.005, p.lat + 0.003].join(",");
+  // ponytail: only Commons photos can be shown; data/ ships no local image files.
+  const [cover, ...rest] = p.images.filter((img) => imageSrc(img.page, 800) !== null);
+  const coverSrc = cover ? imageSrc(cover.page, 1600) : null;
 
   return (
-    <article>
-      <h2>{p.name}</h2>
-      {p.nameEn && <p>{p.nameEn}</p>}
-      <p>
-        {p.categoryVi} · {p.district}
-      </p>
-      {!p.candidate && <p>Not a candidate: this place cannot be planned.</p>}
-      <p>{p.description}</p>
-      <p>
-        <strong>Address:</strong> {p.address}
-      </p>
+    <article className="place" data-group={categoryGroup(p.category)}>
+      <Link to="/" className="back">
+        ← Tất cả địa điểm
+      </Link>
 
-      <h3>Opening hours</h3>
-      {p.hours ? (
-        <table>
-          <tbody>
-            {DAYS.map((d) => (
-              <tr key={d}>
-                <th scope="row">{d}</th>
-                <td>
-                  {(p.hours?.[d] ?? []).length === 0
-                    ? "closed"
-                    : (p.hours?.[d] ?? []).map(([a, b]) => `${a}–${b}`).join(", ")}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p>Opening hours unknown.</p>
-      )}
-      {p.hoursNote && <p>{p.hoursNote}</p>}
-
-      <h3>Menu</h3>
-      {p.menu.length === 0 ? (
-        <p>No menu.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Item</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Price</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.menu.map((m) => (
-              <tr key={m.id}>
-                <td>{m.name}</td>
-                <td>{m.kind}</td>
-                <td>{vnd.format(m.priceVnd)} ₫</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <header className={coverSrc ? "place-hero has-cover" : "place-hero"}>
+        {coverSrc && <img src={coverSrc} alt="" width={1600} height={900} />}
+        <div className="place-hero-text">
+          <p className="eyebrow">
+            {p.categoryVi} · {p.district}
+          </p>
+          <h1>{p.name}</h1>
+          {p.nameEn && <p className="name-en">{p.nameEn}</p>}
+        </div>
+      </header>
+      {cover && (
+        <p className="cover-credit">
+          Ảnh bìa: <CreditLine img={cover} />
+        </p>
       )}
 
-      <h3>Photos</h3>
-      <div className="gallery">
-        {p.images.map((img) => {
-          const src = imageSrc(img.page);
-          return (
-            <figure key={img.file}>
-              {src && <img src={src} alt={p.name} width={640} height={427} loading="lazy" />}
-              <figcaption>
-                {img.author},{" "}
-                {img.licenseUrl ? <a href={img.licenseUrl}>{img.license}</a> : img.license},{" "}
-                <a href={img.page}>Wikimedia Commons</a>
-              </figcaption>
-            </figure>
-          );
-        })}
+      <div className="place-grid">
+        <div className="place-main">
+          {!p.candidate && (
+            <p className="badge">Chỉ để tham khảo, địa điểm này không đưa vào lịch trình.</p>
+          )}
+          <p className="description">{p.description}</p>
+          <p className="address">
+            <span>Địa chỉ</span>
+            {p.address}
+          </p>
+
+          <section aria-labelledby="menu-heading">
+            <h2 id="menu-heading">Thực đơn & vé</h2>
+            {p.menu.length === 0 ? (
+              <p className="muted">Không có thực đơn.</p>
+            ) : (
+              <ul className="menu">
+                {p.menu.map((m) => (
+                  <li key={m.id}>
+                    <span className="menu-name">
+                      {m.name}
+                      <small>{KIND_LABELS[m.kind] ?? m.kind}</small>
+                    </span>
+                    <span className="menu-dots" aria-hidden="true" />
+                    <span className="menu-price">{vnd.format(m.priceVnd)} ₫</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {rest.length > 0 && (
+            <section aria-labelledby="photos-heading">
+              <h2 id="photos-heading">Ảnh</h2>
+              <div className="gallery">
+                {rest.map((img) => {
+                  const src = imageSrc(img.page, 800);
+                  return (
+                    <figure key={img.file}>
+                      <img
+                        src={src ?? undefined}
+                        alt={p.name}
+                        width={800}
+                        height={533}
+                        loading="lazy"
+                      />
+                      <figcaption>
+                        <CreditLine img={img} />
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <aside className="place-aside">
+          <section className="panel" aria-labelledby="hours-heading">
+            <h2 id="hours-heading">Giờ mở cửa</h2>
+            <Hours place={p} />
+            {p.hoursNote && <p className="muted small">{p.hoursNote}</p>}
+          </section>
+          <section className="panel" aria-labelledby="map-heading">
+            <h2 id="map-heading">Bản đồ</h2>
+            <iframe
+              title={`Bản đồ ${p.name}`}
+              className="map"
+              loading="lazy"
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${p.lat},${p.lon}`}
+            />
+            <a
+              className="small"
+              href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}`}
+            >
+              Mở bản đồ lớn →
+            </a>
+          </section>
+        </aside>
       </div>
-
-      <h3>Map</h3>
-      <iframe
-        title={`Map of ${p.name}`}
-        className="map"
-        loading="lazy"
-        src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${p.lat},${p.lon}`}
-      />
     </article>
   );
 }
