@@ -296,3 +296,12 @@ Kept: the review found no critical problem. Every route gives an outsider the sa
 Changed: an unexpected error now leaves one line in the server log instead of nothing, so a `500` on the deployment can be traced. A malformed address outside `/v2` no longer shows Express's development page with a stack trace and server paths; this is fixed in code, because setting `NODE_ENV=production` on Render would also skip the build's dev dependencies. A dropped database connection during a transaction no longer crashes the server, and an unreachable database fails after 10 s instead of hanging. A wrong password typed on the sign-in page no longer signs out a user who is already signed in. A user who leaves a proposal or a plan can now find it again under "Gần đây" on the new-trip page, kept per user in the browser, since the API has no list of a user's plans. The contract's promise that a member sees a saved plan "byte for byte" became "the same JSON", because Postgres stores it as `jsonb`.
 Rejected: a server-side list of a user's plans, which would need a new endpoint and contract the day before the deadline.
 By hand: nothing.
+
+## 2026-12-15: a model call cut off at 90 seconds (part B)
+
+Tool: Claude Code (Claude Sonnet 5.5).
+Asked for: check the 90-second limit when the model call itself is what runs out of time.
+Kept: a test first, then the fix. The SDK rejects the call with its own timeout error, which was not a `LimitReached`, so `propose` threw and the route answered `503 agent-unavailable` with no draft and no red warning. The runner now turns a rejection after 90 s into `time-limit`, and a proposal stopped before scoring offers the shortlist instead of nothing.
+Changed: nothing.
+Rejected: nothing.
+By hand: nothing.
