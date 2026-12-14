@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { problemTitle, sendJson, str } from "../api.ts";
+import { messageOf, sendJson, str } from "../api.ts";
+import { useBusy } from "../busy.ts";
 import { safeNext, saveSession, type User } from "../auth.ts";
 
 export function SignIn() {
@@ -8,30 +9,30 @@ export function SignIn() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, guard } = useBusy();
 
-  async function onSubmit(e: SubmitEvent<HTMLFormElement>) {
+  function onSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const body: Record<string, string> = {
-      email: str(f, "email"),
-      password: str(f, "password"),
-    };
-    if (mode === "up") body.displayName = str(f, "displayName");
-    setBusy(true);
-    setError("");
-    try {
-      const r = await sendJson<{ token: string; user: User }>(
-        mode === "up" ? "/auth/sign-up" : "/auth/sign-in",
-        "POST",
-        body,
-      );
-      saveSession(r.token, r.user);
-      void navigate(safeNext(params.get("next")), { replace: true });
-    } catch (err) {
-      setError(problemTitle(err));
-      setBusy(false);
+    const body: Record<string, string> = { email: str(f, "email"), password: str(f, "password") };
+    if (mode === "up") {
+      body.displayName = str(f, "displayName").trim();
+      if (!body.displayName) return setError("Tên hiển thị không được để trống.");
     }
+    setError("");
+    void guard(async () => {
+      try {
+        const r = await sendJson<{ token: string; user: User }>(
+          mode === "up" ? "/auth/sign-up" : "/auth/sign-in",
+          "POST",
+          body,
+        );
+        saveSession(r.token, r.user);
+        void navigate(safeNext(params.get("next")), { replace: true });
+      } catch (err) {
+        setError(messageOf(err));
+      }
+    });
   }
 
   return (
@@ -45,11 +46,18 @@ export function SignIn() {
           Đăng ký
         </button>
       </div>
-      <form key={mode} onSubmit={(e) => void onSubmit(e)} className="form panel">
+      <form key={mode} onSubmit={onSubmit} className="form panel">
         {mode === "up" && (
           <label className="field">
             <span>Tên hiển thị</span>
-            <input name="displayName" required maxLength={50} autoComplete="nickname" />
+            <input
+              name="displayName"
+              required
+              maxLength={50}
+              pattern=".*\S.*"
+              title="Không được để trống"
+              autoComplete="nickname"
+            />
           </label>
         )}
         <label className="field">

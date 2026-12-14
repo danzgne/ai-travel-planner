@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { api, problemTitle, sendJson, str } from "../api.ts";
+import { api, messageOf, sendJson, str } from "../api.ts";
+import { useBusy } from "../busy.ts";
 import { formatVnd } from "../labels.ts";
 
 export interface Member {
@@ -21,27 +22,32 @@ export function Groups() {
   const navigate = useNavigate();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [error, setError] = useState("");
+  const { busy, guard } = useBusy();
 
   useEffect(() => {
     api<{ groups: Group[] }>("/groups").then(
       (r) => setGroups(r.groups),
-      (e: unknown) => setError(problemTitle(e)),
+      (e: unknown) => setError(messageOf(e)),
     );
   }, []);
 
-  async function onCreate(e: SubmitEvent<HTMLFormElement>) {
+  function onCreate(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const name = str(f, "name").trim();
+    if (!name) return setError("Tên nhóm không được để trống.");
     setError("");
-    try {
-      const g = await sendJson<Group>("/groups", "POST", {
-        name: str(f, "name"),
-        totalVnd: Number(f.get("totalVnd")),
-      });
-      void navigate(`/groups/${g.id}`);
-    } catch (err) {
-      setError(problemTitle(err));
-    }
+    void guard(async () => {
+      try {
+        const g = await sendJson<Group>("/groups", "POST", {
+          name,
+          totalVnd: Number(f.get("totalVnd")),
+        });
+        void navigate(`/groups/${g.id}`);
+      } catch (err) {
+        setError(messageOf(err));
+      }
+    });
   }
 
   return (
@@ -52,6 +58,7 @@ export function Groups() {
           {error}
         </p>
       )}
+      {groups === null && !error && <p className="status">Đang tải…</p>}
       {groups?.length === 0 && <p className="status">Bạn chưa thuộc nhóm nào.</p>}
       <ul className="group-list">
         {groups?.map((g) => (
@@ -65,17 +72,17 @@ export function Groups() {
           </li>
         ))}
       </ul>
-      <form onSubmit={(e) => void onCreate(e)} className="form panel narrow">
+      <form onSubmit={onCreate} className="form panel narrow">
         <h2>Tạo nhóm mới</h2>
         <label className="field">
           <span>Tên nhóm</span>
-          <input name="name" required maxLength={80} />
+          <input name="name" required maxLength={80} pattern=".*\S.*" title="Không được để trống" />
         </label>
         <label className="field">
           <span>Tổng ngân sách (₫)</span>
           <input name="totalVnd" type="number" required min={0} max={1000000000} step={1} />
         </label>
-        <button type="submit" className="btn-primary">
+        <button type="submit" className="btn-primary" disabled={busy}>
           Tạo nhóm
         </button>
       </form>

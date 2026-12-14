@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from "react-router";
+import { Link, Route, Routes, useNavigate } from "react-router";
 import { RequireUser } from "./components/RequireUser.tsx";
 import { signOut, useUser } from "./auth.ts";
 import { AcceptInvite } from "./pages/AcceptInvite.tsx";
@@ -11,6 +11,7 @@ import { Search } from "./pages/Search.tsx";
 
 export function App() {
   const user = useUser();
+  const navigate = useNavigate();
   return (
     <>
       <header className="site-header">
@@ -19,13 +20,21 @@ export function App() {
             AI Travel Planner <span>· Sài Gòn</span>
           </Link>
           <nav aria-label="Điều hướng chính">
-            <Link to="/">Tìm địa điểm</Link>
+            <Link to="/" className="nav-search">
+              Tìm địa điểm
+            </Link>
             {user ? (
               <>
                 <Link to="/groups">Nhóm</Link>
                 <Link to="/profile">Hồ sơ</Link>
                 <span className="nav-name">{user.displayName}</span>
-                <button type="button" onClick={() => void signOut()}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigate("/", { replace: true });
+                    void signOut();
+                  }}
+                >
                   Đăng xuất
                 </button>
               </>

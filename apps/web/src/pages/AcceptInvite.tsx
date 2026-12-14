@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
-import { ApiError, api, problemSlug, problemTitle } from "../api.ts";
+import { ApiError, api, problemSlug, messageOf } from "../api.ts";
 import type { Group } from "./Groups.tsx";
 
 export function AcceptInvite() {
@@ -18,7 +18,7 @@ export function AcceptInvite() {
         setError(
           problemSlug(e) === "not-found" && e instanceof ApiError
             ? "Link mời đã hết hạn hoặc không tồn tại."
-            : problemTitle(e),
+            : messageOf(e),
         ),
     );
   }, [token]);

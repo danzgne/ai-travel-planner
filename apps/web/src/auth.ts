@@ -58,7 +58,14 @@ export async function signOut() {
   clearSession();
 }
 
-// Only same-site paths, so a crafted ?next= cannot send the user elsewhere.
+// Only same-site paths. The URL parser reads "/\\evil.com" and "/<tab>/evil.com" as "//evil.com",
+// so check the parsed origin instead of the first characters.
 export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  if (!next?.startsWith("/")) return "/";
+  try {
+    const u = new URL(next, location.origin);
+    return u.origin === location.origin ? u.pathname + u.search + u.hash : "/";
+  } catch {
+    return "/";
+  }
 }

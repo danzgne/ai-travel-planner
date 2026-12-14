@@ -1,7 +1,8 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useParams } from "react-router";
-import { api, problemSlug, problemTitle, sendJson, str } from "../api.ts";
+import { api, problemSlug, messageOf, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
+import { useBusy } from "../busy.ts";
 import { formatVnd } from "../labels.ts";
 import type { Group } from "./Groups.tsx";
 
@@ -12,43 +13,49 @@ export function GroupDetail() {
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
   const [invite, setInvite] = useState("");
+  const [copied, setCopied] = useState(false);
+  const { busy, guard } = useBusy();
 
   useEffect(() => {
     api<Group>(`/groups/${groupId}`).then(setGroup, (e: unknown) => {
       if (problemSlug(e) === "not-found") setNotFound(true);
-      else setError(problemTitle(e));
+      else setError(messageOf(e));
     });
   }, [groupId]);
 
-  async function run<T>(job: () => Promise<T>, done: (r: T) => void) {
+  function run<T>(job: () => Promise<T>, done: (r: T) => void | Promise<void>) {
     setError("");
-    try {
-      done(await job());
-    } catch (e) {
-      setError(problemTitle(e));
-    }
+    return guard(async () => {
+      try {
+        await done(await job());
+      } catch (e) {
+        setError(messageOf(e));
+      }
+    });
   }
 
   const onRename = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const name = str(f, "name").trim();
+    if (!name) return setError("Tên nhóm không được để trống.");
     void run(
       () =>
         sendJson<Group>(`/groups/${groupId}`, "PATCH", {
-          name: str(f, "name"),
+          name,
           totalVnd: Number(f.get("totalVnd")),
         }),
       setGroup,
     );
   };
 
-  const onCap = (e: SubmitEvent<HTMLFormElement>, remove: boolean) => {
+  const onCap = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const raw = str(new FormData(e.currentTarget), "capVnd");
     void run(
       () =>
         sendJson<Group>(`/groups/${groupId}/members/${user?.id}/spending-cap`, "PUT", {
-          capVnd: remove || raw === "" ? null : Number(raw),
+          capVnd: raw === "" ? null : Number(raw),
         }),
       // the cap endpoint answers with the budget, not the whole group: merge it in
       (r) => setGroup((g) => (g ? { ...g, ...r } : g)),
@@ -58,9 +65,14 @@ export function GroupDetail() {
   const onInvite = () =>
     void run(
       () => api<{ url: string }>(`/groups/${groupId}/invites`, { method: "POST" }),
-      (r) => {
+      async (r) => {
         setInvite(r.url);
-        void navigator.clipboard?.writeText(r.url).catch(() => undefined);
+        setCopied(
+          await navigator.clipboard.writeText(r.url).then(
+            () => true,
+            () => false,
+          ),
+        );
       },
     );
 
@@ -117,11 +129,7 @@ export function GroupDetail() {
                 </th>
                 <td>
                   {m.userId === user?.id ? (
-                    <form
-                      key={String(m.capVnd)}
-                      onSubmit={(e) => onCap(e, false)}
-                      className="inline-form"
-                    >
+                    <form key={String(m.capVnd)} onSubmit={onCap} className="inline-form">
                       <label>
                         <span className="visually-hidden">Mức trần của bạn (₫)</span>
                         <input
@@ -131,15 +139,16 @@ export function GroupDetail() {
                           max={1000000000}
                           step={1}
                           defaultValue={m.capVnd ?? ""}
-                          placeholder="Không đặt mức trần"
+                          placeholder="Không đặt"
                         />
                       </label>
-                      <button type="submit" className="btn-primary">
+                      <button type="submit" className="btn-primary" disabled={busy}>
                         Lưu
                       </button>
                       <button
                         type="button"
                         className="btn-link"
+                        disabled={busy}
                         onClick={(e) => {
                           const form = e.currentTarget.form;
                           if (form) {
@@ -169,7 +178,14 @@ export function GroupDetail() {
           <h2>Cài đặt nhóm</h2>
           <label className="field">
             <span>Tên nhóm</span>
-            <input name="name" required maxLength={80} defaultValue={group.name} />
+            <input
+              name="name"
+              required
+              maxLength={80}
+              pattern=".*\S.*"
+              title="Không được để trống"
+              defaultValue={group.name}
+            />
           </label>
           <label className="field">
             <span>Tổng ngân sách (₫)</span>
@@ -183,7 +199,7 @@ export function GroupDetail() {
               defaultValue={group.totalVnd}
             />
           </label>
-          <button type="submit" className="btn-primary">
+          <button type="submit" className="btn-primary" disabled={busy}>
             Lưu thay đổi
           </button>
         </form>
@@ -191,21 +207,25 @@ export function GroupDetail() {
 
       <div className="panel">
         <h2>Mời bạn bè</h2>
-        <button type="button" className="btn-primary" onClick={onInvite}>
+        <button type="button" className="btn-primary" disabled={busy} onClick={onInvite}>
           Tạo link mời
         </button>
-        {invite && (
-          <p aria-live="polite">
-            Đã sao chép link (hiệu lực 7 ngày):{" "}
-            <input
-              readOnly
-              value={invite}
-              className="invite-url"
-              onFocus={(e) => e.currentTarget.select()}
-              aria-label="Link mời"
-            />
-          </p>
-        )}
+        <div aria-live="polite">
+          {invite && (
+            <p>
+              {copied
+                ? "Đã sao chép link (hiệu lực 7 ngày)."
+                : "Sao chép link bên dưới (hiệu lực 7 ngày)."}
+              <input
+                readOnly
+                value={invite}
+                className="invite-url"
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Link mời"
+              />
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );

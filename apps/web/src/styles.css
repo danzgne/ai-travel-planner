@@ -611,7 +611,24 @@ h2 {
   }
 }
 @media (max-width: 520px) {
+  .site-header {
+    position: static;
+  }
+  .site-header-inner {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 0.6rem 0.3rem;
+    row-gap: 0.15rem;
+  }
   .site-header nav {
+    flex: 1 1 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    margin-inline: -0.8rem;
+  }
+  .site-header nav .nav-name,
+  .site-header nav .nav-search {
     display: none;
   }
   .result {
@@ -800,4 +817,16 @@ h2 {
 }
 .site-header nav button:hover {
   background: var(--paper-deep);
+}
+
+/* page rhythm: sections of a page sit one rhythm apart */
+section > .panel,
+section > .form {
+  margin-top: 1.5rem;
+}
+section > .lede {
+  margin-bottom: 1.5rem;
+}
+.members .inline-form input {
+  width: 11rem;
 }
