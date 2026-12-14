@@ -222,4 +222,49 @@ describe("the three limits", () => {
     expect(result.ok && result.draft.warning).toMatchObject({ code: "time-limit" });
     expect(result.ok && result.draft.run.seconds).toBe(120);
   });
+
+  // A real SDK timeout rejects with an ordinary Error, and the fake clock moves by the timeout.
+  function timingOut(first?: unknown) {
+    let ms = 0;
+    const requests: ModelRequest[] = [];
+    const replies = first === undefined ? [] : [first];
+    const model: ModelClient = {
+      complete(request) {
+        requests.push(request);
+        const next = replies.shift();
+        if (next !== undefined) {
+          ms += 1000;
+          return Promise.resolve({
+            text: JSON.stringify(next),
+            usage: { inputTokens: 100, outputTokens: 20 },
+          });
+        }
+        ms += request.timeoutMs;
+        return Promise.reject(new Error("Request timed out."));
+      },
+    };
+    return { agent: createAgent({ data, model, now: () => ms }), requests };
+  }
+
+  it("keeps the best draft when the repair call times out", async () => {
+    const { agent } = timingOut(scored);
+    const proposal = await agent.propose(evening);
+    const result = await agent.schedule(evening, proposal, { pinned: [], removed: [] });
+    if (!result.ok) throw new Error("expected a draft");
+    expect(result.draft.warning).toMatchObject({ code: "time-limit" });
+    expect(result.draft.violations.map((v) => v.code)).toEqual(["empty-day"]);
+    expect(result.draft.run.repairRounds).toBe(1);
+  });
+
+  it("a proposal call that times out is a time-limit warning, not an error", async () => {
+    const { agent } = timingOut();
+    const proposal = await agent.propose(trip);
+    expect(proposal.warning).toMatchObject({ code: "time-limit" });
+  });
+
+  it("a proposal stopped at the time limit still offers the shortlist", async () => {
+    const { agent } = timingOut();
+    const proposal = await agent.propose(trip);
+    expect(proposal.places.map((p) => p.place)).toEqual(["a", "b"]);
+  });
 });
