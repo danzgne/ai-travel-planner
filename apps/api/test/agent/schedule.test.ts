@@ -144,4 +144,30 @@ describe("itemFor", () => {
     ]);
     expect(itemFor(place)?.name).toBe("Vé thông thường");
   });
+  it("does not pick a ticket priced by a child's height or for artists over an adult ticket", () => {
+    expect(
+      itemFor(
+        menuOf([
+          ["Vé khách lẻ (cao 0,8m–1m4)", "ticket", 180000],
+          ["Vé khách lẻ (cao trên 1m4)", "ticket", 220000],
+        ]),
+      )?.name,
+    ).toBe("Vé khách lẻ (cao trên 1m4)");
+    expect(
+      itemFor(
+        menuOf([
+          ["Vé trọn gói (dưới 1m4, cổng chính)", "ticket", 220000],
+          ["Vé trọn gói (trên 1m4)", "ticket", 300000],
+        ]),
+      )?.name,
+    ).toBe("Vé trọn gói (trên 1m4)");
+    expect(
+      itemFor(
+        menuOf([
+          ["Vé họa sĩ & nhà nghiên cứu nghệ thuật", "ticket", 100000],
+          ["Vé người lớn", "ticket", 200000],
+        ]),
+      )?.name,
+    ).toBe("Vé người lớn");
+  });
 });
