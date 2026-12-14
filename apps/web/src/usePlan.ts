@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, messageOf } from "./api.ts";
+import { api } from "./api.ts";
 import type { Group } from "./pages/Groups.tsx";
 import type { Menu } from "./planUtil.ts";
 import type { Plan, Trip } from "./types.ts";
 
 // The plan, its trip, and the names of the people in it (the group's members, else "Bạn").
+// `error` is the raw ApiError, so a page can branch on its problem type.
 export function usePlan(planId: string) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [group, setGroup] = useState<Group | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
 
   const reload = useCallback(
     () => api<Plan>(`/plans/${planId}`).then((p) => (setPlan(p), p)),
@@ -27,7 +28,7 @@ export function usePlan(planId: string) {
         setTrip(t);
         setGroup(g);
       } catch (e) {
-        if (live) setError(messageOf(e));
+        if (live) setError(e);
       }
     })();
     return () => {

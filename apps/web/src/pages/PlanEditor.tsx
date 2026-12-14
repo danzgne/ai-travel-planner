@@ -198,7 +198,7 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
         </div>
       </fieldset>
 
-      <SpendingPanel spending={plan.spending} name={nameOf} />
+      <SpendingPanel spending={plan.spending} name={nameOf} grouped={trip.groupId !== null} />
       {dirty && (
         <p className="muted small">
           Số tiền hiển thị là của bản đã lưu gần nhất, chưa gồm thay đổi.

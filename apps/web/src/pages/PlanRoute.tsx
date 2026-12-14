@@ -1,12 +1,16 @@
 import { useEffect } from "react";
 import { Link, useParams } from "react-router";
+import { messageOf, problemSlug } from "../api.ts";
 import { useUser } from "../auth.ts";
-import { recordRecent, tripLabel } from "../recent.ts";
+import { ErrorState, Loading } from "../components/States.tsx";
 import { Stepper } from "../components/Stepper.tsx";
-import { usePlaces } from "../places.ts";
+import { recordRecent, tripLabel } from "../recent.ts";
+import { dateLabel } from "../planUtil.ts";
+import { placeName, usePlaces } from "../places.ts";
 import { usePlan } from "../usePlan.ts";
 import { PlanEditor } from "./PlanEditor.tsx";
 import { SavedPlan } from "./SavedPlan.tsx";
+import { NotFound } from "./NotFound.tsx";
 
 // /plans/:id: the author edits, any other member reads the saved version.
 export function PlanRoute() {
@@ -23,26 +27,28 @@ export function PlanRoute() {
       recordRecent(authorId, { kind: "plan", id: planId, label: tripLabel("Lịch trình", dates) });
   }, [authorId, dates, planId]);
 
-  if (error)
+  if (error) {
+    if (problemSlug(error) === "not-found")
+      return (
+        <NotFound
+          title="Không tìm thấy lịch trình"
+          message="Lịch trình này không tồn tại, hoặc chưa được chia sẻ cho bạn."
+          backTo="/groups"
+          backLabel="← Các nhóm"
+        />
+      );
     return (
-      <div className="status">
-        <p role="alert" className="status-error">
-          {error}
-        </p>
-        <Link to="/groups">← Quay lại</Link>
-      </div>
+      <section>
+        <ErrorState message={messageOf(error)} backTo="/groups" backLabel="← Các nhóm" />
+      </section>
     );
-  if (!plan || !trip) return <p className="status">Đang tải lịch trình…</p>;
+  }
+  if (!plan || !trip) return <Loading label="Đang tải lịch trình…" />;
 
   const isAuthor = user?.id === plan.authorId;
-  if (isAuthor)
-    recordRecent(plan.authorId, {
-      kind: "plan",
-      id: plan.id,
-      label: tripLabel("Lịch trình", trip.dates),
-    });
   return (
     <section>
+      {isAuthor && <title>Chỉnh lịch trình · AI Travel Planner</title>}
       {isAuthor && <Stepper step={3} />}
       {trip.groupId && (
         <Link to={`/groups/${trip.groupId}`} className="back">
@@ -50,6 +56,16 @@ export function PlanRoute() {
         </Link>
       )}
       <h1>{isAuthor ? "Chỉnh lịch trình" : "Lịch trình đã lưu"}</h1>
+      <p className="muted small">
+        {trip.dates.map(dateLabel).join(" · ")} · {trip.hours.from}–{trip.hours.to} · Xuất phát từ{" "}
+        {placeName(byId, trip.startingPoint)}
+        {isAuthor && plan.runId && (
+          <>
+            {" · "}
+            <Link to={`/runs/${plan.runId}`}>Nhật ký chạy của trợ lý</Link>
+          </>
+        )}
+      </p>
       {isAuthor ? (
         <PlanEditor
           plan={plan}
@@ -61,7 +77,7 @@ export function PlanRoute() {
           reload={reload}
         />
       ) : (
-        <SavedPlan plan={plan} members={members} byId={byId} />
+        <SavedPlan plan={plan} members={members} byId={byId} grouped={trip.groupId !== null} />
       )}
     </section>
   );
