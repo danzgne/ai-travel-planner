@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, messageOf, problemSlug, sendJson } from "../api.ts";
+import { useUser } from "../auth.ts";
+import { recordRecent, tripLabel } from "../recent.ts";
 import { useBusy } from "../busy.ts";
 import { AgentWarning } from "../components/AgentWarning.tsx";
 import { Stepper } from "../components/Stepper.tsx";
 import { imageSrc } from "../images.ts";
 import { categoryGroup, categoryLabel } from "../labels.ts";
 import { usePlaces } from "../places.ts";
-import type { Plan, Proposal as ProposalT } from "../types.ts";
+import type { Plan, Proposal as ProposalT, Trip } from "../types.ts";
 
 type Choice = "pin" | "normal" | "remove";
 const SLOTS: Record<string, string> = {
@@ -26,6 +28,7 @@ export function Proposal() {
   const { proposalId = "" } = useParams();
   const navigate = useNavigate();
   const { byId } = usePlaces();
+  const user = useUser();
   const [proposal, setProposal] = useState<ProposalT | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [bad, setBad] = useState<string[]>([]);
@@ -42,6 +45,22 @@ export function Proposal() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Remember this page for "Gần đây" on /trips/new. Best effort: the label needs the trip's dates.
+  const userId = user?.id;
+  const tripId = proposal?.tripId;
+  useEffect(() => {
+    if (!userId || !tripId) return;
+    void api<Trip>(`/trips/${tripId}`).then(
+      (t) =>
+        recordRecent(userId, {
+          kind: "proposal",
+          id: proposalId,
+          label: tripLabel("Đề xuất", t.dates),
+        }),
+      () => undefined,
+    );
+  }, [userId, tripId, proposalId]);
 
   const choose = (id: string, c: Choice) => {
     setBad((b) => b.filter((x) => x !== id));
