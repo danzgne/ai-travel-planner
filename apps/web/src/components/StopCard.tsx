@@ -1,8 +1,32 @@
+import { useEffect, useState } from "react";
 import { formatVnd } from "../labels.ts";
 import type { Menu } from "../planUtil.ts";
 import type { Item, Stop, Violation } from "../types.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
 import { StopViolations } from "./Violations.tsx";
+
+// The quantity box keeps the text being typed, so it can be cleared and retyped. Only a whole
+// number of at least 1 is committed; blurring with anything else puts the last good value back.
+function QtyInput({ value, onCommit }: { value: number; onCommit: (qty: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+  return (
+    <input
+      type="number"
+      min={1}
+      step={1}
+      value={text}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setText(raw);
+        if (/^\d+$/.test(raw) && Number(raw) >= 1) onCommit(Number(raw));
+      }}
+      onBlur={() => setText(String(value))}
+    />
+  );
+}
 
 interface Props {
   id?: string; // anchor, so the editor can scroll a new stop into view
@@ -115,11 +139,14 @@ export function StopCard({
                     onChange={(e) => setItem(i, { item: e.target.value, unitPriceVnd: undefined })}
                   >
                     {!m && <option value={it.item}>{it.item}</option>}
-                    {menu?.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name} · {priceText(x.priceVnd)}
-                      </option>
-                    ))}
+                    {/* items already on this stop are not offered again, except the one chosen here */}
+                    {menu
+                      ?.filter((x) => x.id === it.item || !used.has(x.id))
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name} · {priceText(x.priceVnd)}
+                        </option>
+                      ))}
                   </select>
                 </label>
               )}
@@ -131,15 +158,7 @@ export function StopCard({
                 <>
                   <label className="field qty">
                     <span>Số lượng</span>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={it.qty}
-                      onChange={(e) =>
-                        setItem(i, { qty: Math.max(1, Math.floor(Number(e.target.value)) || 1) })
-                      }
-                    />
+                    <QtyInput value={it.qty} onCommit={(qty) => setItem(i, { qty })} />
                   </label>
                   <fieldset className="takers">
                     <legend className="visually-hidden">Ai dùng {m?.name ?? it.item}</legend>

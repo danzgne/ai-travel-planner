@@ -22,6 +22,9 @@ export function groupByDay(stops: Stop[]): Day[] {
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// sessionStorage keys of a plan's unsaved edits are this prefix plus the plan id (cleared on sign-out).
+export const DRAFT_PREFIX = "plan-draft:";
+
 // 2026-12-16 -> 16/12/2026
 export const dateLabel = (iso: string) => iso.split("-").reverse().join("/");
 

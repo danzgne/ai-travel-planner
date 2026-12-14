@@ -67,7 +67,9 @@ export function PlanRoute() {
         )}
       </p>
       {isAuthor ? (
+        // key: another plan never inherits this one's unsaved stops
         <PlanEditor
+          key={plan.id}
           plan={plan}
           trip={trip}
           members={members}
