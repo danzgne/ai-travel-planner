@@ -4,6 +4,7 @@ import type { Item, Stop, Violation } from "../types.ts";
 import { StopViolations } from "./Violations.tsx";
 
 interface Props {
+  id?: string; // anchor, so the editor can scroll a new stop into view
   stop: Stop;
   number: number; // 1-based, matches the violation pointer + 1
   name: string;
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function StopCard({
+  id,
   stop,
   number,
   name,
@@ -36,7 +38,7 @@ export function StopCard({
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Thành viên";
 
   return (
-    <li className="stop-card" data-bad={violations.length > 0 || undefined}>
+    <li id={id} className="stop-card" data-bad={violations.length > 0 || undefined}>
       <div className="stop-head">
         <h3>
           <span className="stop-n">{number}</span> {name}
