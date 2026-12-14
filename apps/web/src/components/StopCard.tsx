@@ -1,6 +1,7 @@
 import { formatVnd } from "../labels.ts";
 import type { Menu } from "../planUtil.ts";
 import type { Item, Stop, Violation } from "../types.ts";
+import { useConfirm } from "./ConfirmDialog.tsx";
 import { StopViolations } from "./Violations.tsx";
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   onRemove?: () => void;
 }
 
+const priceText = (vnd: number) => (vnd === 0 ? "Miễn phí" : formatVnd(vnd));
+
 export function StopCard({
   id,
   stop,
@@ -28,6 +31,7 @@ export function StopCard({
   onChange,
   onRemove,
 }: Props) {
+  const askConfirm = useConfirm();
   const set = (patch: Partial<Stop>) => onChange?.({ ...stop, ...patch });
   const setItem = (i: number, patch: Partial<Item>) =>
     set({ items: stop.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
@@ -36,6 +40,25 @@ export function StopCard({
     setItem(i, { for: on ? [...cur, id] : cur.filter((x) => x !== id) });
   };
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Thành viên";
+
+  // The first menu item nobody on this stop has yet; a new one is for everyone in the plan.
+  const used = new Set(stop.items.map((it) => it.item));
+  const nextItem = menu?.find((m) => !used.has(m.id));
+  const addItem = () =>
+    nextItem &&
+    set({
+      items: [...stop.items, { item: nextItem.id, qty: 1, for: members.map((m) => m.id) }],
+    });
+  const removeItem = (i: number) => set({ items: stop.items.filter((_, j) => j !== i) });
+
+  const onRemoveStop = async () => {
+    const ok = await askConfirm({
+      title: "Bỏ điểm dừng này khỏi lịch trình?",
+      confirmLabel: "Bỏ điểm dừng",
+      danger: true,
+    });
+    if (ok) onRemove?.();
+  };
 
   return (
     <li id={id} className="stop-card" data-bad={violations.length > 0 || undefined}>
@@ -53,15 +76,21 @@ export function StopCard({
               <span>Bắt đầu</span>
               <input
                 type="time"
+                step={300}
                 value={stop.start}
                 onChange={(e) => set({ start: e.target.value })}
               />
             </label>
             <label className="field">
               <span>Kết thúc</span>
-              <input type="time" value={stop.end} onChange={(e) => set({ end: e.target.value })} />
+              <input
+                type="time"
+                step={300}
+                value={stop.end}
+                onChange={(e) => set({ end: e.target.value })}
+              />
             </label>
-            <button type="button" className="btn-link" onClick={onRemove}>
+            <button type="button" className="btn-link" onClick={() => void onRemoveStop()}>
               Bỏ điểm dừng
             </button>
           </div>
@@ -72,11 +101,28 @@ export function StopCard({
           const m = menu?.find((x) => x.id === it.item);
           const unit = it.unitPriceVnd ?? m?.priceVnd;
           return (
-            <li key={`${it.item}${i}`} className="item-row">
-              <div className="item-name">
-                <strong>{m?.name ?? it.item}</strong>
-                {unit !== undefined && <span className="muted small"> · {formatVnd(unit)}</span>}
-              </div>
+            <li key={i} className="item-row">
+              {readOnly ? (
+                <div className="item-name">
+                  <strong>{m?.name ?? it.item}</strong>
+                  {unit !== undefined && <span className="muted small"> · {formatVnd(unit)}</span>}
+                </div>
+              ) : (
+                <label className="field item-pick">
+                  <span>Món</span>
+                  <select
+                    value={it.item}
+                    onChange={(e) => setItem(i, { item: e.target.value, unitPriceVnd: undefined })}
+                  >
+                    {!m && <option value={it.item}>{it.item}</option>}
+                    {menu?.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name} · {priceText(x.priceVnd)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {readOnly ? (
                 <p className="small">
                   Số lượng {it.qty} · {it.for.map(nameOf).join(", ")}
@@ -109,12 +155,22 @@ export function StopCard({
                       </label>
                     ))}
                   </fieldset>
+                  {stop.items.length > 1 && (
+                    <button type="button" className="btn-link" onClick={() => removeItem(i)}>
+                      Bỏ món
+                    </button>
+                  )}
                 </>
               )}
             </li>
           );
         })}
       </ul>
+      {!readOnly && (
+        <button type="button" className="btn-link" disabled={!nextItem} onClick={addItem}>
+          + Thêm món
+        </button>
+      )}
       <StopViolations list={violations} />
     </li>
   );

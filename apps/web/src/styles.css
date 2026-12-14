@@ -1274,7 +1274,13 @@ section > .lede {
   grid-column: auto;
 }
 .stop-times input[type="time"] {
-  width: 7.5rem;
+  width: 9rem; /* wide enough for "10:13 AM" in English-locale pickers */
+}
+.item-pick {
+  flex: 1 1 100%;
+}
+.item-pick select {
+  width: 100%;
 }
 .items {
   list-style: none;
@@ -1372,7 +1378,7 @@ section > .lede {
     padding-inline: 0.4rem;
   }
   .stop-times input[type="time"] {
-    width: 6.5rem;
+    width: 9rem;
   }
 }
 .plain-set {
