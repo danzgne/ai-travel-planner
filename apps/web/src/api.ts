@@ -4,12 +4,22 @@ export class ApiError extends Error {
   readonly status: number;
   readonly type: string;
   readonly title: string;
+  readonly body: Record<string, unknown>; // the whole problem: violations, places, currentRevision
+  readonly retryAfter: number | null; // seconds, from the Retry-After header
 
-  constructor(status: number, type: string, title: string) {
+  constructor(
+    status: number,
+    type: string,
+    title: string,
+    body: Record<string, unknown> = {},
+    retryAfter: number | null = null,
+  ) {
     super(title);
     this.status = status;
     this.type = type;
     this.title = title;
+    this.body = body;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -27,13 +37,22 @@ const MESSAGES: Record<string, string> = {
   "not-own-cap": "Bạn chỉ đặt được mức trần của chính mình.",
   "rate-limited": "Bạn thao tác quá nhiều lần, hãy thử lại sau ít phút.",
   "agent-unavailable": "Trợ lý lên lịch tạm thời không dùng được, hãy thử lại sau.",
+  "revision-conflict": "Lịch trình đã được thay đổi ở nơi khác, đã tải lại bản mới nhất.",
+  "already-confirmed": "Đề xuất này đã được xác nhận trước đó.",
+  "pin-unschedulable":
+    "Có địa điểm đã ghim không xếp được vào lịch, hãy bỏ ghim hoặc bỏ địa điểm đó.",
+  "plan-invalid": "Lịch trình chưa đạt các quy tắc nên chưa thể chia sẻ.",
+  "save-in-progress": "Đang có một lần lưu khác, hãy thử lại sau giây lát.",
+  "not-plan-author": "Chỉ người lập lịch mới được sửa hoặc lưu lịch trình này.",
+  "validator-unavailable": "Chưa kiểm tra được lịch trình lúc này, hãy thử lại sau.",
   internal: "Máy chủ gặp lỗi, hãy thử lại sau.",
 };
 
 // Vietnamese text for any error a page shows. Branches on the problem slug, falls back to the title.
 export function messageOf(e: unknown): string {
   if (!(e instanceof ApiError)) return "Không kết nối được máy chủ, hãy thử lại.";
-  return MESSAGES[problemSlug(e) ?? ""] ?? (e.title || "Có lỗi xảy ra, hãy thử lại sau.");
+  const text = MESSAGES[problemSlug(e) ?? ""] ?? (e.title || "Có lỗi xảy ra, hãy thử lại sau.");
+  return e.retryAfter ? `${text} (Thử lại sau ${e.retryAfter} giây.)` : text;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -43,11 +62,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/v2${path}`, { ...init, headers });
   if (!res.ok) {
     if (res.status === 401) clearSession();
-    const problem = (await res.json().catch(() => ({}))) as { type?: string; title?: string };
+    const problem = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const wait = Number(res.headers.get("Retry-After"));
     throw new ApiError(
       res.status,
-      problem.type ?? "about:blank",
-      (problem.title ?? res.statusText) || "Request failed",
+      typeof problem.type === "string" ? problem.type : "about:blank",
+      (typeof problem.title === "string" ? problem.title : res.statusText) || "Request failed",
+      problem,
+      wait > 0 ? wait : null,
     );
   }
   if (res.status === 204) return undefined as T;

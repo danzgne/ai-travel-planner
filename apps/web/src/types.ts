@@ -1,0 +1,67 @@
+// Shapes of docs/contract/README.md section 3 as the wizard reads them.
+export interface AgentWarning {
+  code: "tool-limit" | "repair-limit" | "time-limit";
+  detail: string;
+}
+export interface Item {
+  item: string;
+  qty: number;
+  for: string[];
+  unitPriceVnd?: number;
+}
+export interface Stop {
+  date: string;
+  place: string;
+  start: string;
+  end: string;
+  items: Item[];
+}
+export interface Violation {
+  code: string;
+  pointer: string;
+  detail: string;
+}
+export interface Spending {
+  budgetVnd: number;
+  totalVnd: number;
+  members: { userId: string; spentVnd: number; limitVnd: number | null }[];
+}
+export interface Plan {
+  id: string;
+  tripId: string;
+  authorId: string;
+  revision: number;
+  status: "draft" | "saved";
+  savedRevision: number | null;
+  savedAt: string | null;
+  stops: Stop[];
+  violations: Violation[];
+  warning: AgentWarning | null;
+  runId: string | null;
+  spending: Spending;
+}
+export interface Trip {
+  id: string;
+  authorId: string;
+  groupId: string | null;
+  asOf: string;
+  dates: string[];
+  hours: { from: string; to: string };
+  startingPoint: string;
+  amountVnd: number | null;
+}
+export interface ProposalPlace {
+  place: string;
+  score: number;
+  reason: string;
+  slot: string;
+}
+export interface Proposal {
+  id: string;
+  tripId: string;
+  status: "open" | "confirming" | "confirmed";
+  places: ProposalPlace[];
+  warning: AgentWarning | null;
+  runId: string;
+  planId: string | null;
+}
