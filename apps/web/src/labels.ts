@@ -73,6 +73,13 @@ export const INTEREST_LABELS: Record<string, string> = {
   view: "Ngắm cảnh",
 };
 
+// The budget as the server reads it: a whole number of dong, 0 to 1,000,000,000.
+export const MAX_VND = 1_000_000_000;
+export const isVndInput = (raw: string) => {
+  const n = Number(raw);
+  return raw.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= MAX_VND;
+};
+
 const vndFmt = new Intl.NumberFormat("vi-VN");
 export const formatVnd = (n: number) => `${vndFmt.format(n)} ₫`;
 

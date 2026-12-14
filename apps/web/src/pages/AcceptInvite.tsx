@@ -23,7 +23,7 @@ export function AcceptInvite() {
     );
   }, [token]);
 
-  if (groupId) return <Navigate to={`/groups/${groupId}`} replace />;
+  if (groupId) return <Navigate to={`/groups/${groupId}`} replace state={{ joined: true }} />;
   if (error)
     return (
       <div className="status">

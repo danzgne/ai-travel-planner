@@ -1,36 +1,83 @@
-import { useEffect, useState, type SubmitEvent } from "react";
-import { Link, useParams } from "react-router";
-import { api, problemSlug, messageOf, sendJson, str } from "../api.ts";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { api, messageOf, problemSlug, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
-import { formatVnd } from "../labels.ts";
+import { useConfirm } from "../components/ConfirmDialog.tsx";
+import { ErrorState, Loading } from "../components/States.tsx";
+import { useToast } from "../components/Toast.tsx";
+import { formatVnd, isVndInput, MAX_VND } from "../labels.ts";
+import { dateLabel } from "../planUtil.ts";
 import type { Plan } from "../types.ts";
 import type { Group } from "./Groups.tsx";
+import { NotFound } from "./NotFound.tsx";
+
+// The first date of a plan: its stops' dates, earliest first.
+const firstDate = (p: Plan) => [...p.stops.map((s) => s.date)].sort()[0];
 
 export function GroupDetail() {
   const { groupId = "" } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const user = useUser();
+  const toast = useToast();
+  const askConfirm = useConfirm();
   const [group, setGroup] = useState<Group | null>(null);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [notFound, setNotFound] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const [copyNote, setCopyNote] = useState("");
+  const inviteRef = useRef<HTMLInputElement>(null);
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [plansError, setPlansError] = useState("");
+  const [plansAttempt, setPlansAttempt] = useState(0);
   const { busy, guard } = useBusy();
+  const joinedShown = useRef(false);
 
   useEffect(() => {
+    let current = true;
+    setPlansError("");
     api<{ plans: Plan[] }>(`/groups/${groupId}/plans`).then(
-      (r) => setPlans(r.plans),
-      () => setPlans([]), // the list is a nicety: the page works without it
+      (r) => {
+        if (current) setPlans(r.plans);
+      },
+      (e: unknown) => {
+        if (current) setPlansError(messageOf(e));
+      },
     );
-  }, [groupId]);
+    return () => {
+      current = false;
+    };
+  }, [groupId, plansAttempt]);
 
   useEffect(() => {
-    api<Group>(`/groups/${groupId}`).then(setGroup, (e: unknown) => {
-      if (problemSlug(e) === "not-found") setNotFound(true);
-      else setError(messageOf(e));
-    });
-  }, [groupId]);
+    let current = true;
+    setLoadError("");
+    api<Group>(`/groups/${groupId}`).then(
+      (g) => {
+        if (current) setGroup(g);
+      },
+      (e: unknown) => {
+        if (!current) return;
+        if (problemSlug(e) === "not-found") setNotFound(true);
+        else setLoadError(messageOf(e));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [groupId, attempt]);
+
+  // Arrived from an invite link: say so once, then drop the state so a reload does not repeat it.
+  useEffect(() => {
+    const joined = (location.state as { joined?: unknown } | null)?.joined === true;
+    if (!joined || joinedShown.current) return;
+    joinedShown.current = true;
+    toast("Bạn đã tham gia nhóm");
+    void navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate, toast]);
 
   function run<T>(job: () => Promise<T>, done: (r: T) => void | Promise<void>) {
     setError("");
@@ -47,67 +94,101 @@ export function GroupDetail() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const name = str(f, "name").trim();
+    const total = str(f, "totalVnd");
     if (!name) return setError("Tên nhóm không được để trống.");
+    if (!isVndInput(total))
+      return setError("Tổng ngân sách phải là số nguyên từ 0 đến 1.000.000.000 ₫.");
     void run(
-      () =>
-        sendJson<Group>(`/groups/${groupId}`, "PATCH", {
-          name,
-          totalVnd: Number(f.get("totalVnd")),
-        }),
-      setGroup,
+      () => sendJson<Group>(`/groups/${groupId}`, "PATCH", { name, totalVnd: Number(total) }),
+      (g) => {
+        setGroup(g);
+        toast("Đã lưu cài đặt nhóm");
+      },
     );
   };
+
+  const saveCap = (capVnd: number | null, message: string) =>
+    run(
+      () =>
+        sendJson<Group>(`/groups/${groupId}/members/${user?.id}/spending-cap`, "PUT", { capVnd }),
+      // the cap endpoint answers with the budget, not the whole group: merge it in
+      (r) => {
+        setGroup((g) => (g ? { ...g, ...r } : g));
+        toast(message);
+      },
+    );
 
   const onCap = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const raw = str(new FormData(e.currentTarget), "capVnd");
-    void run(
-      () =>
-        sendJson<Group>(`/groups/${groupId}/members/${user?.id}/spending-cap`, "PUT", {
-          capVnd: raw === "" ? null : Number(raw),
-        }),
-      // the cap endpoint answers with the budget, not the whole group: merge it in
-      (r) => setGroup((g) => (g ? { ...g, ...r } : g)),
-    );
+    if (raw !== "" && !isVndInput(raw))
+      return setError("Mức trần phải là số nguyên từ 0 đến 1.000.000.000 ₫.");
+    void saveCap(raw === "" ? null : Number(raw), "Đã lưu mức trần của bạn");
+  };
+
+  const onClearCap = async () => {
+    const ok = await askConfirm({
+      title: "Bỏ mức trần của bạn?",
+      confirmLabel: "Bỏ mức trần",
+    });
+    if (ok) void saveCap(null, "Đã bỏ mức trần");
   };
 
   const onInvite = () =>
     void run(
       () => api<{ url: string }>(`/groups/${groupId}/invites`, { method: "POST" }),
-      async (r) => {
+      (r) => {
         setInvite(r.url);
-        setCopied(
-          await navigator.clipboard.writeText(r.url).then(
-            () => true,
-            () => false,
-          ),
-        );
+        setCopyNote("");
       },
     );
 
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(invite);
+      setCopyNote("");
+      toast("Đã sao chép link mời");
+    } catch {
+      setCopyNote("Trình duyệt không cho sao chép tự động. Hãy chọn link rồi nhấn Ctrl+C.");
+      inviteRef.current?.select();
+    }
+  };
+
   if (notFound)
     return (
-      <div className="status">
-        <h1>Không tìm thấy nhóm</h1>
-        <Link to="/groups">← Quay lại danh sách nhóm</Link>
-      </div>
+      <NotFound
+        title="Không tìm thấy nhóm"
+        backTo="/groups"
+        backLabel="← Quay lại danh sách nhóm"
+      />
     );
   if (!group)
-    return error ? (
-      <p role="alert" className="status status-error">
-        {error}
-      </p>
+    return loadError ? (
+      <section>
+        <ErrorState
+          message={loadError}
+          onRetry={() => setAttempt((n) => n + 1)}
+          backTo="/groups"
+          backLabel="← Các nhóm"
+        />
+      </section>
     ) : (
-      <p className="status">Đang tải…</p>
+      <Loading label="Đang tải nhóm…" />
     );
 
   const isOwner = user?.id === group.ownerId;
   return (
     <section>
+      <title>{`${group.name} · AI Travel Planner`}</title>
       <Link to="/groups" className="back">
         ← Các nhóm
       </Link>
-      <h1>{group.name}</h1>
+      <div className="page-head">
+        <h1>{group.name}</h1>
+        <Link to={`/trips/new?group=${group.id}`} className="btn-primary btn-link-block">
+          Lập lịch cho nhóm
+        </Link>
+      </div>
       <p className="lede">
         Tổng ngân sách <strong>{formatVnd(group.totalVnd)}</strong> · Mức trần thấp nhất{" "}
         <strong>
@@ -130,56 +211,57 @@ export function GroupDetail() {
             </tr>
           </thead>
           <tbody>
-            {group.members.map((m) => (
-              <tr key={m.userId}>
-                <th scope="row">
-                  {m.displayName}
-                  {m.userId === group.ownerId && <span className="badge"> Chủ nhóm</span>}
-                </th>
-                <td>
-                  {m.userId === user?.id ? (
-                    <form key={String(m.capVnd)} onSubmit={onCap} className="inline-form">
-                      <label>
-                        <span className="visually-hidden">Mức trần của bạn (₫)</span>
-                        <input
-                          name="capVnd"
-                          type="number"
-                          min={0}
-                          max={1000000000}
-                          step={1}
-                          defaultValue={m.capVnd ?? ""}
-                          placeholder="Không đặt"
-                        />
-                      </label>
-                      <button type="submit" className="btn-primary" disabled={busy}>
-                        Lưu
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-link"
-                        disabled={busy}
-                        onClick={(e) => {
-                          const form = e.currentTarget.form;
-                          if (form) {
-                            const input = form.querySelector("input");
-                            if (input) input.value = "";
-                            form.requestSubmit();
-                          }
-                        }}
-                      >
-                        Không đặt mức trần
-                      </button>
-                    </form>
-                  ) : m.capVnd === null ? (
-                    <span className="muted">Không đặt mức trần</span>
-                  ) : (
-                    formatVnd(m.capVnd)
-                  )}
-                </td>
-              </tr>
-            ))}
+            {group.members.map((m) => {
+              const you = m.userId === user?.id;
+              return (
+                <tr key={m.userId} data-you={you || undefined}>
+                  <th scope="row">
+                    {m.displayName}
+                    {m.userId === group.ownerId && <span className="badge"> Chủ nhóm</span>}
+                    {you && <span className="badge badge-you">Bạn</span>}
+                  </th>
+                  <td data-label="Mức trần cá nhân">
+                    {you ? (
+                      <form key={String(m.capVnd)} onSubmit={onCap} className="inline-form">
+                        <label>
+                          <span className="visually-hidden">Mức trần của bạn (₫)</span>
+                          <input
+                            name="capVnd"
+                            type="number"
+                            min={0}
+                            max={MAX_VND}
+                            step={1}
+                            defaultValue={m.capVnd ?? ""}
+                            placeholder="Không đặt"
+                          />
+                        </label>
+                        <button type="submit" className="btn-primary" disabled={busy}>
+                          Lưu
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-link"
+                          disabled={busy || m.capVnd === null}
+                          onClick={() => void onClearCap()}
+                        >
+                          Bỏ mức trần
+                        </button>
+                      </form>
+                    ) : m.capVnd === null ? (
+                      <span className="muted">Không đặt mức trần</span>
+                    ) : (
+                      formatVnd(m.capVnd)
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+        <p className="muted small help">
+          Mỗi thành viên chỉ đặt được mức trần của chính mình. Khi lập lịch, mỗi người chi không quá
+          mức trần thấp nhất trong nhóm và cả nhóm không quá tổng ngân sách.
+        </p>
       </div>
 
       {isOwner && (
@@ -203,7 +285,7 @@ export function GroupDetail() {
               type="number"
               required
               min={0}
-              max={1000000000}
+              max={MAX_VND}
               step={1}
               defaultValue={group.totalVnd}
             />
@@ -216,23 +298,31 @@ export function GroupDetail() {
 
       <div className="panel">
         <h2>Lịch trình đã lưu</h2>
-        {plans.length === 0 ? (
+        {plansError ? (
+          <ErrorState message={plansError} onRetry={() => setPlansAttempt((n) => n + 1)} />
+        ) : plans === null ? (
+          <Loading label="Đang tải lịch trình…" />
+        ) : plans.length === 0 ? (
           <p className="muted">Nhóm chưa có lịch trình nào được chia sẻ.</p>
         ) : (
           <ul className="plan-list">
-            {plans.map((p) => (
-              <li key={p.id}>
-                <Link to={`/plans/${p.id}`}>
-                  Lịch trình lưu lúc {new Date(p.savedAt ?? "").toLocaleString("vi-VN")}
-                </Link>
-                <span className="muted small"> · {p.stops.length} điểm dừng</span>
-              </li>
-            ))}
+            {plans.map((p) => {
+              const first = firstDate(p);
+              return (
+                <li key={p.id}>
+                  <Link to={`/plans/${p.id}`}>
+                    Lịch trình lưu lúc {new Date(p.savedAt ?? "").toLocaleString("vi-VN")}
+                  </Link>
+                  <span className="muted small">
+                    {" "}
+                    · {first ? `từ ${dateLabel(first)}` : "chưa có ngày"} · {p.stops.length} điểm
+                    dừng
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
-        <Link to={`/trips/new?group=${group.id}`} className="btn-primary btn-link-block">
-          Lập lịch cho nhóm
-        </Link>
       </div>
 
       <div className="panel">
@@ -240,22 +330,27 @@ export function GroupDetail() {
         <button type="button" className="btn-primary" disabled={busy} onClick={onInvite}>
           Tạo link mời
         </button>
-        <div aria-live="polite">
-          {invite && (
-            <p>
-              {copied
-                ? "Đã sao chép link (hiệu lực 7 ngày)."
-                : "Sao chép link bên dưới (hiệu lực 7 ngày)."}
+        {invite && (
+          <div className="invite">
+            <p className="small muted">Link có hiệu lực 7 ngày, ai có link cũng tham gia được.</p>
+            <div className="inline-form">
               <input
+                ref={inviteRef}
                 readOnly
                 value={invite}
                 className="invite-url"
                 onFocus={(e) => e.currentTarget.select()}
                 aria-label="Link mời"
               />
+              <button type="button" className="btn-ghost-solid" onClick={() => void onCopy()}>
+                Sao chép
+              </button>
+            </div>
+            <p aria-live="polite" className="small">
+              {copyNote}
             </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );
