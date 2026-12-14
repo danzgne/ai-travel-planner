@@ -26,6 +26,7 @@ describe.each(stores)("auth ($name)", (entry) => {
     });
 
     expect(res.status).toBe(201);
+    expect(Object.keys(res.body as object).sort()).toEqual(["token", "user"]);
     const body = res.body as { token: string; user: unknown };
     expect(body.token).toMatch(/^[\w-]{43}$/);
     expect(body.user).toEqual({ id: (body.user as { id: string }).id, email, displayName: "Đăng" });
