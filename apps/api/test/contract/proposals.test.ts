@@ -51,7 +51,7 @@ describe.each(stores)("proposals and confirmation 1 ($name)", (entry) => {
     throwOn = { propose: false, schedule: false };
     unschedulable = [];
     fake = fakeAgent({
-      propose: (_trip) =>
+      propose: () =>
         throwOn.propose ? Promise.reject(new Error("model down")) : Promise.resolve(proposalOf()),
       schedule: (trip, proposal) => {
         if (throwOn.schedule) return Promise.reject(new Error("model down"));
