@@ -34,6 +34,32 @@ describe.each(stores)("auth ($name)", (entry) => {
     expect(JSON.stringify(res.body)).not.toMatch(/password|correct horse|scrypt/i);
   });
 
+  it("stores the normalized email: mixed-case sign-up, then lowercase sign-in", async () => {
+    const up = await post("/v2/auth/sign-up").send({
+      email: "  User9@Example.COM ",
+      password: "correct horse",
+      displayName: "Nine",
+    });
+    expect(up.status).toBe(201);
+    const { user } = up.body as { user: { id: string; email: string } };
+    expect(user.email).toBe("user9@example.com");
+
+    const inn = await post("/v2/auth/sign-in").send({
+      email: "user9@example.com",
+      password: "correct horse",
+    });
+    expect(inn.status).toBe(200);
+    expect((inn.body as { user: { id: string } }).user.id).toBe(user.id);
+  });
+
+  it("answers 401 bad-credentials, not 400, for a very long wrong password", async () => {
+    const { email } = await signUp(ctx.app);
+    const res = await post("/v2/auth/sign-in").send({ email, password: "x".repeat(200) });
+
+    expect(res.status).toBe(401);
+    expect((res.body as Problem).type).toBe(problem("bad-credentials"));
+  });
+
   it("answers 409 email-taken for the same email in another case or with spaces", async () => {
     const { email } = await signUp(ctx.app);
     const res = await post("/v2/auth/sign-up").send({
