@@ -32,7 +32,29 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
     sendNotFound(res);
     return;
   }
+  logUnhandled(error);
   sendProblem(res, "internal", "The request could not be completed.");
+};
+
+function logUnhandled(error: unknown) {
+  console.error("unhandled:", error instanceof Error ? (error.stack ?? error.message) : error);
+}
+
+// Last resort for requests outside /v2 (for example a malformed URI): Express's own final handler
+// prints a stack and server paths unless NODE_ENV=production, which Render does not set.
+const handleFinal: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+  const raw = (error as { status?: unknown; statusCode?: unknown } | null) ?? {};
+  const given = typeof raw.status === "number" ? raw.status : raw.statusCode;
+  const status = typeof given === "number" && given >= 400 && given < 500 ? given : 500;
+  if (status === 500) logUnhandled(error);
+  res
+    .status(status)
+    .type("text/plain")
+    .send(status === 500 ? "Internal error" : "Bad request");
 };
 
 export function createApp(options: AppOptions = {}) {
@@ -69,6 +91,8 @@ export function createApp(options: AppOptions = {}) {
       res.sendFile(join(webRoot, "index.html"));
     });
   }
+
+  app.use(handleFinal);
 
   return app;
 }
