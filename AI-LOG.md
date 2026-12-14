@@ -6,7 +6,7 @@ One entry per task where an assistant did part of the work, written as we go.
 
 - Anthropic `claude-haiku-5-5`, called only from the backend. The key has a $5 per month spend limit (README, "Model and secrets").
 - What leaves our system: places, menu items, travel times, weather and members' interests. Never names or email addresses.
-- Cost of one plan: not measured yet. The agent arrives in PA#3.
+- Cost of one plan (measured 2026-12-15, `runs/dev/usage.json`): 23,436 input and 25,848 output tokens for 12 plans. 23,436 × $0.10/1M = $0.00234; 25,848 × $0.50/1M = $0.01292; total $0.01527, about $0.0013 a plan.
 
 ## 2026-11-25: plan PA#2 from the rubric and the brief
 
@@ -323,3 +323,12 @@ Kept: the guidebook look and the footer credits. A menu button below 900 px, loa
 Changed: a walk-through of the old pages showed the header breaking apart at 768 px, all 150 places in one page 20,000 px tall on a phone, and a time without a weekday answering with a generic error. After the redesign, the browser check found the password box squeezed to half width by its own "show" button. A second review by Claude Sonnet then found that removing the weekday chip sent a time alone and broke the search, that leaving the editor by an in-app link lost the edits, that the quantity box could not be cleared and retyped (typing 3 after Backspace gave 13), that Enter in the starting-point search ran the agent with the old start, and that "doc lap" did not find "Dinh Độc Lập". All were fixed and checked again in the browser.
 Rejected: moving to react-router's data router for its navigation blocker, a much larger change the day of the deadline; a UI or icon library.
 By hand: nothing. The web app has no unit tests; it is checked by type-check, build and the browser.
+
+## 2026-12-15: the run on the final code and the PA#3 hand-in documents
+
+Tool: Claude Code (Claude Sonnet 5.5).
+Asked for: run the agent again after today's changes, score it, and write `PA3.md` and the PA#3 self-assessment.
+Kept: the new run passes (12 of 12 plans, 72 of 72 tool calls, 10.8 s at p90). The same four checks passed in a Linux container with the network cut, `npm test` four times out of four.
+Changed: the reasons in Vietnamese and the adult tickets raised the output tokens, so the cost of one plan went from about $0.0008 to $0.0013; README and this file give the new sum. On Windows `npm test` sometimes ends with a crashed Vitest worker (`0xC0000409`, no failed assertion); it did not happen on Linux and is not fixed.
+Rejected: a `.gitleaksignore` entry for the two sample curl commands that gitleaks flagged in `PA3.md`, since it would weaken the secret check; the commands now read the public test passwords from shell variables, and the three unpushed document commits were made again.
+By hand: supplying the model key in `.env`, which the assistant did not read.
