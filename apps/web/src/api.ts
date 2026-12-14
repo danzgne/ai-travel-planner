@@ -61,8 +61,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const res = await fetch(`/v2${path}`, { ...init, headers });
   if (!res.ok) {
-    if (res.status === 401) clearSession();
     const problem = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    // Only a rejected token ends the session; a wrong password on /sign-in is a 401 too.
+    if (res.status === 401 && token && String(problem.type).endsWith("/unauthenticated"))
+      clearSession();
     const wait = Number(res.headers.get("Retry-After"));
     throw new ApiError(
       res.status,
