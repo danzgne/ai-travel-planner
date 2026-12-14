@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useState, type SubmitEvent } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, messageOf } from "../api.ts";
+import { useUser } from "../auth.ts";
+import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { imageSrc } from "../images.ts";
 import {
   CATEGORY_LABELS,
@@ -9,6 +11,8 @@ import {
   PRICE_LABELS,
   categoryGroup,
   categoryLabel,
+  foldVi,
+  hcmNow,
 } from "../labels.ts";
 import { PriceLevel } from "./PriceLevel.tsx";
 
@@ -44,93 +48,117 @@ const DISTRICTS = [
   "Thủ Đức (Quận 2)",
   "Thủ Đức (Quận 9)",
 ];
+const PAGE = 24;
+// Filter fields the API understands. "q" (name search) stays in the URL and is filtered in the browser.
+const API_FIELDS = ["type", "district", "setting", "day", "time", "priceLevel"] as const;
+type Field = (typeof API_FIELDS)[number];
+type Values = Record<Field, string>;
+
 const thumbSrc = (p: PlaceSummary) => (p.image ? imageSrc(p.image.page, 320) : null);
-const FIELDS = ["type", "district", "setting", "day", "time", "priceLevel"];
+
+const valuesOf = (params: URLSearchParams): Values => ({
+  type: params.get("type") ?? "",
+  district: params.get("district") ?? "",
+  setting: params.get("setting") ?? "",
+  day: params.get("day") ?? "",
+  time: params.get("time") ?? "",
+  priceLevel: params.get("priceLevel") ?? "",
+});
+
+// Only the filter fields, so typing a name never sends a request.
+function apiSearch(params: URLSearchParams): string {
+  const next = new URLSearchParams();
+  for (const f of API_FIELDS) {
+    const v = params.get(f);
+    if (v) next.set(f, v);
+  }
+  return next.toString();
+}
+
+// "Xem thêm" keeps the shown count in history state, so Back returns to the same place.
+function shownFrom(state: unknown): number {
+  const count = (state as { count?: unknown } | null)?.count;
+  return typeof count === "number" ? count : PAGE;
+}
+
+function chipsOf(params: URLSearchParams): { key: string; label: string }[] {
+  const chips: { key: string; label: string }[] = [];
+  const type = params.get("type");
+  if (type) chips.push({ key: "type", label: CATEGORY_LABELS[type] ?? type });
+  const district = params.get("district");
+  if (district) chips.push({ key: "district", label: district });
+  const setting = params.get("setting");
+  if (setting) {
+    chips.push({ key: "setting", label: setting === "indoor" ? "Trong nhà" : "Ngoài trời" });
+  }
+  const day = params.get("day");
+  if (day) chips.push({ key: "day", label: DAY_LABELS[day] ?? day });
+  const time = params.get("time");
+  if (time) chips.push({ key: "time", label: `Lúc ${time}` });
+  const price = Number(params.get("priceLevel"));
+  if (price)
+    chips.push({ key: "priceLevel", label: `${"₫".repeat(price)} · ${PRICE_LABELS[price]}` });
+  const q = params.get("q");
+  if (q) chips.push({ key: "q", label: `Tên: ${q}` });
+  return chips;
+}
 
 type State =
   { kind: "loading" } | { kind: "ok"; places: PlaceSummary[] } | { kind: "error"; message: string };
 
-export function Search() {
-  const [params, setParams] = useSearchParams();
-  const [state, setState] = useState<State>({ kind: "loading" });
-  const query = params.toString();
+interface FilterFormProps {
+  initial: Values;
+  onApply: (values: Values) => void;
+  onOpenNow: (values: Values) => void;
+}
 
-  useEffect(() => {
-    let current = true;
-    setState({ kind: "loading" });
-    api<{ places: PlaceSummary[] }>(`/places?${query}`)
-      .then((r) => current && setState({ kind: "ok", places: r.places }))
-      .catch((e: unknown) => {
-        if (!current) return;
-        const message = messageOf(e);
-        setState({ kind: "error", message });
-      });
-    return () => {
-      current = false;
-    };
-  }, [query]);
+// Mounted with a key on the API query, so it starts again from the URL after every change.
+function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
+  const [v, setV] = useState<Values>(initial);
+  const update = (field: Field, value: string) => setV((cur) => ({ ...cur, [field]: value }));
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const next = new URLSearchParams();
-    for (const f of FIELDS) {
-      const v = form.get(f);
-      if (typeof v === "string" && v !== "") next.set(f, v);
-    }
-    setParams(next);
+    onApply(v);
   }
 
-  const get = (k: string) => params.get(k) ?? "";
-
   return (
-    <>
-      <section className="hero" aria-labelledby="search-heading">
-        <p className="eyebrow">Sổ tay du lịch Sài Gòn</p>
-        <h1 id="search-heading">
-          Đi đâu ở Sài Gòn <em>hôm nay?</em>
-        </h1>
-        <p className="lede">
-          Lọc theo loại hình, quận, giờ mở cửa và mức giá. Mỗi địa điểm có giờ mở cửa, thực đơn, ảnh
-          và bản đồ.
-        </p>
-      </section>
-
-      {/* key remounts the uncontrolled form when the URL changes (back/forward) */}
-      <form key={query} onSubmit={onSubmit} className="filters" aria-label="Bộ lọc địa điểm">
-        <label className="field field-wide">
-          <span>Loại hình</span>
-          <select name="type" defaultValue={get("type")}>
-            <option value="">Tất cả</option>
-            {Object.entries(CATEGORY_LABELS).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+    <form onSubmit={onSubmit} className="filters" aria-label="Bộ lọc địa điểm">
+      <label className="field field-wide">
+        <span>Loại hình</span>
+        <select value={v.type} onChange={(e) => update("type", e.target.value)}>
+          <option value="">Tất cả</option>
+          {Object.entries(CATEGORY_LABELS).map(([code, label]) => (
+            <option key={code} value={code}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Quận</span>
+        <select value={v.district} onChange={(e) => update("district", e.target.value)}>
+          <option value="">Tất cả</option>
+          {DISTRICTS.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Không gian</span>
+        <select value={v.setting} onChange={(e) => update("setting", e.target.value)}>
+          <option value="">Tất cả</option>
+          <option value="indoor">Trong nhà</option>
+          <option value="outdoor">Ngoài trời</option>
+        </select>
+      </label>
+      <fieldset className="time-fieldset">
+        <legend>Mở cửa vào lúc</legend>
         <label className="field">
-          <span>Quận</span>
-          <select name="district" defaultValue={get("district")}>
-            <option value="">Tất cả</option>
-            {DISTRICTS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Không gian</span>
-          <select name="setting" defaultValue={get("setting")}>
-            <option value="">Tất cả</option>
-            <option value="indoor">Trong nhà</option>
-            <option value="outdoor">Ngoài trời</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Mở cửa ngày</span>
-          <select name="day" defaultValue={get("day")}>
+          <span>Ngày</span>
+          <select value={v.day} onChange={(e) => update("day", e.target.value)}>
             <option value="">Bất kỳ</option>
             {DAYS.map((d) => (
               <option key={d} value={d}>
@@ -140,51 +168,197 @@ export function Search() {
           </select>
         </label>
         <label className="field">
-          <span>Lúc</span>
-          <input type="time" name="time" defaultValue={get("time")} />
+          <span>Giờ</span>
+          <input type="time" value={v.time} onChange={(e) => update("time", e.target.value)} />
         </label>
-        <label className="field">
-          <span>Mức giá</span>
-          <select name="priceLevel" defaultValue={get("priceLevel")}>
-            <option value="">Tất cả</option>
-            {[1, 2, 3, 4].map((n) => (
-              <option key={n} value={n}>
-                {"₫".repeat(n)} · {PRICE_LABELS[n]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="filter-actions">
-          <button type="submit" className="btn-primary">
-            Tìm địa điểm
-          </button>
-          {query && (
-            <Link to="/" className="btn-ghost">
-              Xoá lọc
+        <button type="button" className="btn-ghost-solid time-now" onClick={() => onOpenNow(v)}>
+          Đang mở cửa
+        </button>
+        {v.day && !v.time && <p className="field-hint">Chọn thêm giờ để lọc theo giờ mở cửa.</p>}
+      </fieldset>
+      <label className="field">
+        <span>Mức giá</span>
+        <select value={v.priceLevel} onChange={(e) => update("priceLevel", e.target.value)}>
+          <option value="">Tất cả</option>
+          {[1, 2, 3, 4].map((n) => (
+            <option key={n} value={n}>
+              {"₫".repeat(n)} · {PRICE_LABELS[n]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="filter-actions">
+        <button type="submit" className="btn-primary">
+          Tìm địa điểm
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function Search() {
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const user = useUser();
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState<{ query: string; text: string } | null>(null);
+  const query = apiSearch(params);
+  const name = params.get("q") ?? "";
+  const shown = shownFrom(location.state);
+
+  useEffect(() => {
+    let current = true;
+    setState({ kind: "loading" });
+    api<{ places: PlaceSummary[] }>(`/places?${query}`)
+      .then((r) => {
+        if (current) setState({ kind: "ok", places: r.places });
+      })
+      .catch((e: unknown) => {
+        if (current) setState({ kind: "error", message: messageOf(e) });
+      });
+    return () => {
+      current = false;
+    };
+  }, [query, attempt]);
+
+  // Writing a new URL is a new list: it starts from the first page (no history state).
+  function go(next: URLSearchParams, replace = false) {
+    const search = next.toString();
+    void navigate({ pathname: location.pathname, search: search ? `?${search}` : "" }, { replace });
+  }
+
+  function applyFilters(values: Values) {
+    const v = { ...values };
+    let text = "";
+    if (v.time && !v.day) {
+      const now = hcmNow();
+      v.day = now.day;
+      text = `Đã chọn ngày hôm nay (${DAY_LABELS[now.day] ?? now.day}) cho giờ bạn nhập.`;
+    }
+    const next = new URLSearchParams();
+    for (const f of API_FIELDS) {
+      if (v[f]) next.set(f, v[f]);
+    }
+    if (name) next.set("q", name);
+    setNotice(text ? { query: apiSearch(next), text } : null);
+    go(next);
+  }
+
+  function openNow(values: Values) {
+    const now = hcmNow();
+    applyFilters({ ...values, day: now.day, time: now.time });
+  }
+
+  function onName(value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    go(next, true);
+  }
+
+  function removeChip(key: string) {
+    const next = new URLSearchParams(params);
+    next.delete(key);
+    go(next);
+  }
+
+  const needle = foldVi(name.trim());
+  const matches =
+    state.kind === "ok" ? state.places.filter((p) => foldVi(p.name).includes(needle)) : [];
+  const visible = matches.slice(0, shown);
+  const chips = chipsOf(params);
+
+  return (
+    <>
+      <title>Tìm địa điểm · AI Travel Planner</title>
+      <section className="hero" aria-labelledby="search-heading">
+        <p className="eyebrow">Sổ tay du lịch Sài Gòn</p>
+        <h1 id="search-heading">
+          Đi đâu ở Sài Gòn <em>hôm nay?</em>
+        </h1>
+        <p className="lede">
+          Lọc theo loại hình, quận, giờ mở cửa và mức giá. Mỗi địa điểm có giờ mở cửa, thực đơn, ảnh
+          và bản đồ.
+        </p>
+        <p className="hero-cta">
+          {user ? (
+            <Link to="/trips/new" className="btn-primary btn-link-block">
+              Lập lịch trình cùng trợ lý
+            </Link>
+          ) : (
+            <Link to="/sign-in" className="btn-primary btn-link-block">
+              Đăng nhập để lập lịch trình cùng trợ lý
             </Link>
           )}
-        </div>
-      </form>
+        </p>
+      </section>
 
-      <section className="results-area" aria-live="polite" aria-label="Kết quả">
-        {state.kind === "loading" && <p className="status">Đang tải địa điểm…</p>}
-        {state.kind === "error" && (
-          <p role="alert" className="status status-error">
-            {state.message}
+      {/* key remounts the form when the filters change (URL, back/forward, chips) */}
+      <FilterForm
+        key={query}
+        initial={valuesOf(params)}
+        onApply={applyFilters}
+        onOpenNow={openNow}
+      />
+
+      {chips.length > 0 && (
+        <div className="chips" aria-label="Bộ lọc đang dùng">
+          {chips.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              className="chip"
+              aria-label={`Bỏ lọc ${c.label}`}
+              onClick={() => removeChip(c.key)}
+            >
+              {c.label} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+          <button type="button" className="btn-link" onClick={() => go(new URLSearchParams())}>
+            Xoá bộ lọc
+          </button>
+        </div>
+      )}
+
+      <section className="results-area" aria-label="Kết quả">
+        <div className="name-search">
+          <label className="field">
+            <span>Tìm theo tên</span>
+            <input
+              type="search"
+              value={name}
+              onChange={(e) => onName(e.target.value)}
+              placeholder="Ví dụ: chợ, bảo tàng"
+              autoComplete="off"
+            />
+          </label>
+        </div>
+
+        {notice?.query === query && (
+          <p className="notice" role="status">
+            {notice.text}
           </p>
         )}
-        {state.kind === "ok" && state.places.length === 0 && (
-          <p className="status">Không có địa điểm nào khớp bộ lọc. Thử bỏ bớt điều kiện.</p>
+        {state.kind === "loading" && <Loading label="Đang tải địa điểm…" />}
+        {state.kind === "error" && (
+          <ErrorState message={state.message} onRetry={() => setAttempt((n) => n + 1)} />
         )}
-        {state.kind === "ok" && state.places.length > 0 && (
+        {state.kind === "ok" && matches.length === 0 && (
+          <EmptyState title="Không có địa điểm nào khớp bộ lọc">
+            <Link to="/">Xoá bộ lọc</Link>
+          </EmptyState>
+        )}
+        {state.kind === "ok" && matches.length > 0 && (
           <>
-            <p className="count">
-              <strong>{state.places.length}</strong> địa điểm
+            <p className="count" aria-live="polite">
+              Đang hiển thị <strong>{visible.length}</strong>/{matches.length} địa điểm
             </p>
             <ol className="results">
-              {state.places.map((p, i) => (
+              {visible.map((p, i) => (
                 <li key={p.id} data-group={categoryGroup(p.category)}>
-                  <Link to={`/places/${p.id}`} className="result">
+                  <Link to={`/places/${p.id}`} state={{ from: location.search }} className="result">
                     <span className="result-thumb" aria-hidden="true">
                       {thumbSrc(p) ? (
                         <img
@@ -207,7 +381,9 @@ export function Search() {
                         <PriceLevel level={p.priceLevel} />
                       </span>
                       {!p.candidate && (
-                        <span className="badge">Chỉ để tham khảo, không đưa vào lịch trình</span>
+                        <span className="badge" title="Chỉ để tham khảo, không đưa vào lịch trình">
+                          Không dùng cho lịch trình
+                        </span>
                       )}
                     </span>
                     <span className="result-arrow" aria-hidden="true">
@@ -217,6 +393,22 @@ export function Search() {
                 </li>
               ))}
             </ol>
+            {visible.length < matches.length && (
+              <div className="more">
+                <button
+                  type="button"
+                  className="btn-ghost-solid"
+                  onClick={() =>
+                    void navigate(
+                      { pathname: location.pathname, search: location.search },
+                      { replace: true, state: { count: shown + PAGE } },
+                    )
+                  }
+                >
+                  Xem thêm
+                </button>
+              </div>
+            )}
           </>
         )}
       </section>

@@ -1491,3 +1491,85 @@ section > .lede {
     animation: none;
   }
 }
+
+/* ---- search: open now, filter chips, name search, paging ---- */
+.hero-cta {
+  margin: 1.25rem 0 0;
+}
+.time-fieldset {
+  grid-column: span 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+  align-items: end;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.time-fieldset legend {
+  grid-column: 1 / -1;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.time-fieldset .field {
+  grid-column: auto;
+}
+.time-now {
+  justify-self: start;
+  height: 2.6rem;
+}
+.field-hint {
+  grid-column: 1 / -1;
+  margin: -0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.chip {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.75rem;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.name-search {
+  max-width: 22rem;
+  margin-bottom: 1.25rem;
+}
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+@media (max-width: 900px) {
+  .time-fieldset {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 480px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .field,
+  .field-wide {
+    grid-column: 1 / -1;
+  }
+  .time-fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

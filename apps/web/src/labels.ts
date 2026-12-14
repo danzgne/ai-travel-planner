@@ -75,3 +75,34 @@ export const INTEREST_LABELS: Record<string, string> = {
 
 const vndFmt = new Intl.NumberFormat("vi-VN");
 export const formatVnd = (n: number) => `${vndFmt.format(n)} ₫`;
+
+const WEEKDAY_KEYS: Record<string, string> = {
+  Sun: "sun",
+  Mon: "mon",
+  Tue: "tue",
+  Wed: "wed",
+  Thu: "thu",
+  Fri: "fri",
+  Sat: "sat",
+};
+const hcmClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The weekday key ("mon" ... "sun") and "HH:MM" now in Ho Chi Minh City, the clock the API uses. */
+export function hcmNow(date: Date = new Date()): { day: string; time: string } {
+  const parts = hcmClock.formatToParts(date);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return {
+    day: WEEKDAY_KEYS[part("weekday")] ?? "mon",
+    time: `${part("hour")}:${part("minute")}`,
+  };
+}
+
+/** Lowercase text without Vietnamese diacritics, so "bảo" and "bao" match, and "đ" becomes "d". */
+export const foldVi = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d");
