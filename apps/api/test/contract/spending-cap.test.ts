@@ -46,7 +46,7 @@ describe.each(stores)("spending cap ($name)", (entry) => {
     return token ? req.set(as(token)) : req;
   };
   const groupOf = async (token: string, groupId: string) =>
-    (await request(ctx.app).get(`/v2/groups/${groupId}`).set(as(token))).body;
+    (await request(ctx.app).get(`/v2/groups/${groupId}`).set(as(token))).body as unknown;
 
   it("sets the caller's own cap and answers the budget in join order", async () => {
     const { owner, guest, groupId } = await setup();
