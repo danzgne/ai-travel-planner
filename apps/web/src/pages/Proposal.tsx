@@ -26,6 +26,12 @@ const CHOICES: [Choice, string][] = [
   ["remove", "Bỏ"],
 ];
 
+// The API's fallbackOf (apps/api/src/agent/agent.ts) gives score 0 and one of these two reasons to the
+// places it adds without the model. Any other score-0 place is one the model scored, and is shown as such.
+const FALLBACK_REASON = "Open on the trip's dates and within the budget.";
+const isFallback = (p: { score: number; reason: string }) =>
+  p.score === 0 && (p.reason === FALLBACK_REASON || p.reason.startsWith("Matches "));
+
 export function Proposal() {
   const { proposalId = "" } = useParams();
   const navigate = useNavigate();
@@ -156,7 +162,7 @@ export function Proposal() {
           const src = info?.image ? imageSrc(info.image.page, 240) : null;
           const c = choiceOf(p.place);
           const name = info?.name ?? p.place;
-          const byPreference = p.score === 0;
+          const byPreference = isFallback(p);
           return (
             <li
               key={p.place}
@@ -179,14 +185,15 @@ export function Proposal() {
                     <span className="visually-hidden"> (mở trong tab mới)</span>
                   </Link>
                 </h2>
+                {/* a fallback has no slot or reason from the model: its slot is a placeholder */}
                 <p className="muted small">
                   {info && `${categoryLabel(info.category)} · ${info.district} · `}
-                  <span className="slot">{SLOTS[p.slot] ?? p.slot}</span> ·{" "}
                   {byPreference ? (
                     "Gợi ý theo sở thích"
                   ) : (
                     <>
-                      Điểm <strong>{p.score}</strong>
+                      <span className="slot">{SLOTS[p.slot] ?? p.slot}</span> · Điểm{" "}
+                      <strong>{p.score}</strong>
                     </>
                   )}
                 </p>
