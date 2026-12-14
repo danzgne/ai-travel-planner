@@ -4,6 +4,7 @@ import { api, problemSlug, messageOf, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
 import { formatVnd } from "../labels.ts";
+import type { Plan } from "../types.ts";
 import type { Group } from "./Groups.tsx";
 
 export function GroupDetail() {
@@ -14,7 +15,15 @@ export function GroupDetail() {
   const [notFound, setNotFound] = useState(false);
   const [invite, setInvite] = useState("");
   const [copied, setCopied] = useState(false);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const { busy, guard } = useBusy();
+
+  useEffect(() => {
+    api<{ plans: Plan[] }>(`/groups/${groupId}/plans`).then(
+      (r) => setPlans(r.plans),
+      () => setPlans([]), // the list is a nicety: the page works without it
+    );
+  }, [groupId]);
 
   useEffect(() => {
     api<Group>(`/groups/${groupId}`).then(setGroup, (e: unknown) => {
@@ -204,6 +213,27 @@ export function GroupDetail() {
           </button>
         </form>
       )}
+
+      <div className="panel">
+        <h2>Lịch trình đã lưu</h2>
+        {plans.length === 0 ? (
+          <p className="muted">Nhóm chưa có lịch trình nào được chia sẻ.</p>
+        ) : (
+          <ul className="plan-list">
+            {plans.map((p) => (
+              <li key={p.id}>
+                <Link to={`/plans/${p.id}`}>
+                  Lịch trình lưu lúc {new Date(p.savedAt ?? "").toLocaleString("vi-VN")}
+                </Link>
+                <span className="muted small"> · {p.stops.length} điểm dừng</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to={`/trips/new?group=${group.id}`} className="btn-primary btn-link-block">
+          Lập lịch cho nhóm
+        </Link>
+      </div>
 
       <div className="panel">
         <h2>Mời bạn bè</h2>

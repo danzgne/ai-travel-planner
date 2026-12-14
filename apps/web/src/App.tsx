@@ -3,6 +3,9 @@ import { RequireUser } from "./components/RequireUser.tsx";
 import { signOut, useUser } from "./auth.ts";
 import { AcceptInvite } from "./pages/AcceptInvite.tsx";
 import { GroupDetail } from "./pages/GroupDetail.tsx";
+import { NewTrip } from "./pages/NewTrip.tsx";
+import { PlanRoute } from "./pages/PlanRoute.tsx";
+import { Proposal } from "./pages/Proposal.tsx";
 import { Groups } from "./pages/Groups.tsx";
 import { Profile } from "./pages/Profile.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
@@ -25,6 +28,7 @@ export function App() {
             </Link>
             {user ? (
               <>
+                <Link to="/trips/new">Lập lịch trình</Link>
                 <Link to="/groups">Nhóm</Link>
                 <Link to="/profile">Hồ sơ</Link>
                 <span className="nav-name">{user.displayName}</span>
@@ -70,6 +74,30 @@ export function App() {
             element={
               <RequireUser>
                 <GroupDetail />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/trips/new"
+            element={
+              <RequireUser>
+                <NewTrip />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/proposals/:proposalId"
+            element={
+              <RequireUser>
+                <Proposal />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/plans/:planId"
+            element={
+              <RequireUser>
+                <PlanRoute />
               </RequireUser>
             }
           />
