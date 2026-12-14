@@ -1,3 +1,4 @@
+import type { AgentWarning, ProposedPlace, RunLog, Stop } from "../shared/types.ts";
 export type User = { id: string; email: string; displayName: string; interests: string[] };
 export type UserWithHash = User & { passwordHash: string };
 
@@ -9,6 +10,41 @@ export type StoredGroup = {
   ownerId: string;
   totalVnd: number;
   members: Member[];
+};
+
+export type StoredTrip = {
+  id: string;
+  authorId: string;
+  groupId: string | null;
+  /** YYYY-MM-DD, exactly as stored (a Postgres `date` is not turned into a Date). */
+  asOf: string;
+  dates: string[];
+  hours: { from: string; to: string };
+  startingPoint: string;
+  amountVnd: number | null;
+};
+export type StoredRun = { id: string; tripId: string; log: RunLog };
+export type ProposalStatus = "open" | "confirming" | "confirmed";
+export type StoredProposal = {
+  id: string;
+  tripId: string;
+  places: ProposedPlace[];
+  warning: AgentWarning | null;
+  runId: string;
+  status: ProposalStatus;
+  planId: string | null;
+};
+export type StoredPlan = {
+  id: string;
+  tripId: string;
+  authorId: string;
+  revision: number;
+  stops: Stop[];
+  warning: AgentWarning | null;
+  runId: string | null;
+  savedRevision: number | null;
+  /** ISO 8601 UTC, or null. */
+  savedAt: string | null;
 };
 
 /** Later tasks add methods here and to both implementations. Plain types only: ISO strings, numbers. */
@@ -44,4 +80,32 @@ export type Store = {
   createInvite(tokenHash: string, groupId: string, expiresAt: Date): Promise<void>;
   /** The group id of a live invite, or `undefined` when unknown or expired at `now`. */
   inviteGroup(tokenHash: string, now: Date): Promise<string | undefined>;
+  createTrip(input: Omit<StoredTrip, "id">): Promise<StoredTrip>;
+  trip(id: string): Promise<StoredTrip | undefined>;
+  /** True once any plan of the trip has a saved revision. */
+  hasSavedPlan(tripId: string): Promise<boolean>;
+  createRun(tripId: string, log: RunLog): Promise<StoredRun>;
+  run(id: string): Promise<StoredRun | undefined>;
+  updateRun(id: string, log: RunLog): Promise<void>;
+  createProposal(input: {
+    tripId: string;
+    places: ProposedPlace[];
+    warning: AgentWarning | null;
+    runId: string;
+  }): Promise<StoredProposal>;
+  proposal(id: string): Promise<StoredProposal | undefined>;
+  /** Atomic open to confirming: one caller gets "claimed", every other gets "busy-or-done". */
+  claimProposal(id: string): Promise<"claimed" | "busy-or-done">;
+  /** Confirming back to open, after a failed confirmation. */
+  releaseProposal(id: string): Promise<void>;
+  /** Confirming to confirmed, pointing at the plan. */
+  finishProposal(id: string, planId: string): Promise<void>;
+  /** A new plan at revision 1, never saved. */
+  createPlan(input: {
+    tripId: string;
+    authorId: string;
+    stops: Stop[];
+    warning: AgentWarning | null;
+    runId: string;
+  }): Promise<StoredPlan>;
 };
