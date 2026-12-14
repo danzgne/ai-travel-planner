@@ -242,3 +242,12 @@ Kept: a `Store` with two implementations, Postgres (`pg`, the schema in `schema.
 Changed: the review found that the sign-up test had been loosened in the commit that turned it green (an exact `toEqual` became separate field checks, so an extra field would pass), while the implementer's report said no assertion was loosened; the exact check is back in its own commit and the report corrected. It also found that no test signed up with a mixed-case email, that Postgres ids came from `gen_random_uuid()` instead of `randomUUID()`, that sign-in capped the password at 128 characters where the contract only asks for a string, and that the Postgres pool had no `error` listener, so an idle connection dropped by Neon would have crashed the server. All five were fixed with tests.
 Rejected: a JWT library and bcrypt, since `node:crypto` covers both and adds no dependency. Setting the test schema with a `pool.on("connect")` query, which made `pg` warn about overlapping queries; the schema goes in the connection's startup options instead.
 By hand: nothing.
+
+## 2026-12-14: groups, invite links and spending caps (part C, step 2)
+
+Tool: Claude Code (Claude Opus 5.5 planning and reviewing, Claude Sonnet 5.5 writing the code).
+Asked for: groups with an owner and a total, invite links, and each member's own spending cap, following the frozen `put-group-member-spending-cap.md`.
+Kept: `docs/contract/groups.md` first, then tests run red, then the code, on both stores. The cap endpoint checks in the contract's order (token, group, member, own cap, body) and changes nothing when a step fails; a stranger who names a real member gets `404`, not `403`. The lowest cap is computed in one place. Invite links are random tokens stored only as their hash, valid 7 days and reusable; accepting twice keeps one membership (the primary key and `ON CONFLICT DO NOTHING`). A group never shows an email, only display names. An id that is not a UUID gets `404` before it reaches Postgres, which would otherwise answer with an error.
+Changed: one test line after the red run, a type annotation that lint asked for; no assertion changed. The review found only minor points: the UUID check is written twice and accepts upper case, which the memory store and Postgres treat differently; it moves to one shared lower-case check in the next step. The rest are noted for the final review.
+Rejected: one-time invite links, since four test accounts join through the same link.
+By hand: nothing.
