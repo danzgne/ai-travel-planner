@@ -91,7 +91,7 @@ A group trip does not copy the group: each run reads the group's total and every
 - A confirmation counts against the same 10 runs per hour as a proposal (`429 rate-limited` with `Retry-After`).
 - `422 pin-unschedulable` when a pinned place cannot be placed on any date: the body carries `places`, the ids that could not be. The proposal goes back to `open`, so the author may confirm again, for instance without that pin.
 - No agent, or the agent throws: `503 agent-unavailable` with `Retry-After: 30`. The proposal goes back to `open`, and nothing else is stored.
-- **Once.** Exactly one confirmation of a proposal succeeds. Any other confirmation of it, one that arrives later or one that arrives while another is still being built, is `409 already-confirmed`. A confirmation that ended in `422`, `429` or `503` does not use the proposal up.
+- **Once.** Exactly one confirmation of a proposal succeeds. Any other confirmation of it, one that arrives later or one that arrives while another is still being built, is `409 already-confirmed`. A confirmation that ended in `422`, `429` or `503` does not use the proposal up. A confirmation that never finished (the server stopped in the middle of it) frees the proposal after 120 seconds: a confirm after that takes it over, and until then it is `409 already-confirmed`.
 
 ## 6. The run log
 
