@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { CLAIM_TTL_MS } from "./types.ts";
+import { CLAIM_TTL_MS, SAVE_LOCK_TTL_MS } from "./types.ts";
 import type {
   Member,
+  SavedPlan,
   Store,
   StoredGroup,
   StoredPlan,
@@ -34,6 +35,8 @@ export function createMemoryStore(): Store {
   const proposals = new Map<string, StoredProposal>();
   const plans = new Map<string, StoredPlan>();
   const claimedAt = new Map<string, Date>();
+  const savingSince = new Map<string, Date>();
+  const saves = new Map<string, SavedPlan>(); // key: planId/revision
   const view = (id: string): StoredGroup | undefined => {
     const g = groups.get(id);
     if (!g) return undefined;
@@ -199,6 +202,61 @@ export function createMemoryStore(): Store {
       };
       plans.set(plan.id, plan);
       return Promise.resolve(structuredClone(plan));
+    },
+    plan(id) {
+      return Promise.resolve(structuredClone(plans.get(id)));
+    },
+    updatePlanStops(id, revision, stops) {
+      const plan = plans.get(id);
+      if (!plan) return Promise.resolve(undefined);
+      if (plan.revision !== revision) return Promise.resolve({ currentRevision: plan.revision });
+      const next = { ...plan, revision: revision + 1, stops: structuredClone(stops) };
+      plans.set(id, next);
+      return Promise.resolve(structuredClone(next));
+    },
+    beginSave(id, now) {
+      // Synchronous check and set: the memory twin of the one UPDATE ... WHERE of the pg store.
+      const since = savingSince.get(id);
+      if (!plans.has(id) || (since && since.getTime() >= now.getTime() - SAVE_LOCK_TTL_MS)) {
+        return Promise.resolve(false);
+      }
+      savingSince.set(id, now);
+      return Promise.resolve(true);
+    },
+    finishSave(id, revision, response, savedAt) {
+      const plan = plans.get(id);
+      if (plan?.revision !== revision || !savingSince.has(id)) return Promise.resolve(false);
+      plans.set(id, { ...plan, savedRevision: revision, savedAt });
+      saves.set(`${id}/${revision}`, structuredClone(response));
+      savingSince.delete(id);
+      return Promise.resolve(true);
+    },
+    abortSave(id) {
+      savingSince.delete(id);
+      return Promise.resolve();
+    },
+    savedResponse(id, revision) {
+      return Promise.resolve(structuredClone(saves.get(`${id}/${revision}`)));
+    },
+    lastSaved(id) {
+      const revision = plans.get(id)?.savedRevision;
+      const saved = revision == null ? undefined : saves.get(`${id}/${revision}`);
+      return Promise.resolve(structuredClone(saved));
+    },
+    savedPlansOfGroup(groupId) {
+      const mine = [...plans.values()].filter(
+        (p) => p.savedRevision !== null && trips.get(p.tripId)?.groupId === groupId,
+      );
+      // Newest save first; the plan id breaks a tie, as the ORDER BY of the pg store does.
+      mine.sort(
+        (a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? "") || (a.id < b.id ? -1 : 1),
+      );
+      return Promise.resolve(
+        mine.flatMap((p) => {
+          const saved = saves.get(`${p.id}/${p.savedRevision}`);
+          return saved ? [structuredClone(saved)] : [];
+        }),
+      );
     },
   };
 }

@@ -16,7 +16,7 @@ const data = datasetOf(
   ],
   ["p2", "p1"],
 );
-const app = createApp(undefined, { data });
+const app = createApp({ data });
 
 type Body = {
   type: string;

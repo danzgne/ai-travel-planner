@@ -30,7 +30,7 @@ export const start = new Date("2026-12-14T03:00:00Z");
 /** An app on `store` whose clock the test can move. */
 export function appOn(store: Store, agent?: Agent, dataset: Dataset = data) {
   const clock = { now: start };
-  const app = createApp(undefined, { store, data: dataset, agent, now: () => clock.now });
+  const app = createApp({ store, data: dataset, agent, now: () => clock.now });
   return { app, clock };
 }
 

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { CLAIM_TTL_MS } from "./types.ts";
+import { CLAIM_TTL_MS, SAVE_LOCK_TTL_MS } from "./types.ts";
 import type {
   Member,
+  SavedPlan,
   Store,
   StoredGroup,
   StoredPlan,
@@ -367,6 +368,85 @@ function storeOn(pool: pg.Pool): Store {
         ],
       );
       return toPlan(inserted(rows));
+    },
+    async plan(id) {
+      const { rows } = await pool.query<PlanRow>("SELECT * FROM plans WHERE id = $1", [id]);
+      const row = rows[0];
+      return row && toPlan(row);
+    },
+    async updatePlanStops(id, revision, stops) {
+      const { rows } = await pool.query<PlanRow>(
+        "UPDATE plans SET stops = $3, revision = revision + 1 WHERE id = $1 AND revision = $2 RETURNING *",
+        [id, revision, json(stops)],
+      );
+      if (rows[0]) return toPlan(rows[0]);
+      const { rows: now } = await pool.query<{ revision: number }>(
+        "SELECT revision FROM plans WHERE id = $1",
+        [id],
+      );
+      return now[0] && { currentRevision: now[0].revision };
+    },
+    async beginSave(id, now) {
+      const staleBefore = new Date(now.getTime() - SAVE_LOCK_TTL_MS);
+      const { rowCount } = await pool.query(
+        "UPDATE plans SET saving_since = $2 WHERE id = $1 AND (saving_since IS NULL OR saving_since < $3)",
+        [id, now, staleBefore],
+      );
+      return rowCount === 1;
+    },
+    async finishSave(id, revision, response, savedAt) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rowCount } = await client.query(
+          `UPDATE plans SET saved_revision = $2, saved_at = $3, saving_since = NULL
+           WHERE id = $1 AND revision = $2 AND saving_since IS NOT NULL`,
+          [id, revision, savedAt],
+        );
+        if (rowCount !== 1) {
+          await client.query("ROLLBACK");
+          return false;
+        }
+        await client.query(
+          "INSERT INTO plan_saves (plan_id, revision, response) VALUES ($1, $2, $3)",
+          [id, revision, json(response)],
+        );
+        await client.query("COMMIT");
+        return true;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+    async abortSave(id) {
+      await pool.query("UPDATE plans SET saving_since = NULL WHERE id = $1", [id]);
+    },
+    async savedResponse(id, revision) {
+      const { rows } = await pool.query<{ response: SavedPlan }>(
+        "SELECT response FROM plan_saves WHERE plan_id = $1 AND revision = $2",
+        [id, revision],
+      );
+      return rows[0]?.response;
+    },
+    async lastSaved(id) {
+      const { rows } = await pool.query<{ response: SavedPlan }>(
+        `SELECT s.response FROM plans p JOIN plan_saves s
+         ON s.plan_id = p.id AND s.revision = p.saved_revision WHERE p.id = $1`,
+        [id],
+      );
+      return rows[0]?.response;
+    },
+    async savedPlansOfGroup(groupId) {
+      const { rows } = await pool.query<{ response: SavedPlan }>(
+        `SELECT s.response FROM plans p
+         JOIN trips t ON t.id = p.trip_id
+         JOIN plan_saves s ON s.plan_id = p.id AND s.revision = p.saved_revision
+         WHERE t.group_id = $1 ORDER BY p.saved_at DESC, p.id`,
+        [groupId],
+      );
+      return rows.map((r) => r.response);
     },
   };
 }

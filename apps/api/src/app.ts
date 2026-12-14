@@ -4,14 +4,12 @@ import type { Dataset } from "./data/dataset.ts";
 import { authRouter } from "./auth/router.ts";
 import { invitesRouter } from "./groups/invites.ts";
 import { groupsRouter } from "./groups/router.ts";
+import { plansRouter } from "./plans-v2/router.ts";
 import { proposalsRouter } from "./proposals/router.ts";
 import { runsRouter } from "./runs/router.ts";
 import { tripsRouter } from "./trips/router.ts";
 import { placesRouter } from "./places/router.ts";
 import { profileRouter } from "./profile/router.ts";
-import { savePlans } from "./plans/save.ts";
-import { createPlanStore } from "./plans/store.ts";
-import type { AppDeps } from "./plans/types.ts";
 import { sendNotFound, sendProblem } from "./problems.ts";
 import type { Agent } from "./shared/types.ts";
 import type { Store } from "./store/types.ts";
@@ -37,15 +35,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   sendProblem(res, "internal", "The request could not be completed.");
 };
 
-export function createApp(
-  deps: AppDeps = {
-    verifyToken: () => undefined,
-    store: createPlanStore(),
-    readPlaces: () => Promise.reject(new Error("Place data adapter is not configured")),
-    readForecast: () => Promise.reject(new Error("Forecast adapter is not configured")),
-  },
-  options: AppOptions = {},
-) {
+export function createApp(options: AppOptions = {}) {
   const app = express();
   // One proxy hop (Render), so req.protocol is https there.
   app.set("trust proxy", 1);
@@ -53,12 +43,6 @@ export function createApp(
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });
-
-  const v1 = express.Router();
-  v1.use(savePlans(deps));
-  v1.use((_req, res) => sendNotFound(res));
-  v1.use(handleError);
-  app.use("/v1", v1);
 
   const v2 = express.Router();
   const { data, store, now = () => new Date() } = options;
@@ -71,6 +55,7 @@ export function createApp(
     v2.use(invitesRouter(store, now, options.publicUrl));
     v2.use(tripsRouter(store, data, now));
     v2.use(proposalsRouter(store, data, now, options.agent));
+    v2.use(plansRouter(store, data, now));
     v2.use(runsRouter(store, now));
   }
   v2.use((_req, res) => sendNotFound(res));
