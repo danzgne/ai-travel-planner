@@ -6,12 +6,12 @@ Deployment: https://ai-travel-planner-3655.onrender.com, commit `ba23665` (GitHu
 
 These accounts are public test accounts by design. They exist only on this deployment and use `example.com` addresses.
 
-| Account                           | Email                  | Password  | Cap (VND) |
-| --------------------------------- | ---------------------- | --------- | --------- |
-| Test 1 (group owner, plan author) | pa3-test-1@example.com | _fill in_ | 300 000   |
-| Test 2                            | pa3-test-2@example.com | _fill in_ | 250 000   |
-| Test 3                            | pa3-test-3@example.com | _fill in_ | 200 000   |
-| Test 4                            | pa3-test-4@example.com | _fill in_ | 250 000   |
+| Account                           | Email                  | Password           | Cap (VND) |
+| --------------------------------- | ---------------------- | ------------------ | --------- |
+| Test 1 (group owner, plan author) | pa3-test-1@example.com | `Sk-1VB0-NJ_VfWFZ` | 300 000   |
+| Test 2                            | pa3-test-2@example.com | `o2rOP94qdtmROWZO` | 250 000   |
+| Test 3                            | pa3-test-3@example.com | `R4HpxnbS1eFthNjD` | 200 000   |
+| Test 4                            | pa3-test-4@example.com | `hp95DzGFKtOZU0nA` | 250 000   |
 
 Group "PA3 test group", total 800 000 VND. Each member set their own cap after accepting the invite link.
 
