@@ -51,3 +51,27 @@ export const KIND_LABELS: Record<string, string> = {
   ticket: "Vé",
   service: "Dịch vụ",
 };
+
+// The 17 interest words the places data carries.
+export const INTEREST_LABELS: Record<string, string> = {
+  architecture: "Kiến trúc",
+  art: "Nghệ thuật",
+  cafe: "Cà phê",
+  culture: "Văn hoá",
+  entertainment: "Giải trí",
+  family: "Gia đình",
+  food: "Ẩm thực",
+  history: "Lịch sử",
+  local_life: "Đời sống địa phương",
+  music: "Âm nhạc",
+  nature: "Thiên nhiên",
+  nightlife: "Về đêm",
+  photography: "Chụp ảnh",
+  religion: "Tôn giáo",
+  shopping: "Mua sắm",
+  street_food: "Ăn vặt đường phố",
+  view: "Ngắm cảnh",
+};
+
+const vndFmt = new Intl.NumberFormat("vi-VN");
+export const formatVnd = (n: number) => `${vndFmt.format(n)} ₫`;
