@@ -160,7 +160,7 @@ h2 {
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem 1rem;
   align-items: end;
   padding: 1.25rem;
@@ -177,6 +177,9 @@ h2 {
 }
 .field-wide {
   grid-column: span 2;
+}
+.filters > .field {
+  grid-column: span 1;
 }
 .field span {
   font-size: 0.75rem;
@@ -1584,9 +1587,9 @@ section > .lede {
   margin: 1.25rem 0 0;
 }
 .time-fieldset {
-  grid-column: span 4;
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem 1rem;
   align-items: end;
   min-width: 0;
@@ -1645,7 +1648,7 @@ section > .lede {
 }
 @media (max-width: 900px) {
   .time-fieldset {
-    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 480px) {

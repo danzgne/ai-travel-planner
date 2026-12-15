@@ -161,6 +161,17 @@ function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
           <option value="outdoor">Ngoài trời</option>
         </select>
       </label>
+      <label className="field">
+        <span>Mức giá</span>
+        <select value={v.priceLevel} onChange={(e) => update("priceLevel", e.target.value)}>
+          <option value="">Tất cả</option>
+          {[1, 2, 3, 4].map((n) => (
+            <option key={n} value={n}>
+              {"₫".repeat(n)} · {PRICE_LABELS[n]}
+            </option>
+          ))}
+        </select>
+      </label>
       <fieldset className="time-fieldset">
         <legend>Mở cửa vào lúc</legend>
         <label className="field">
@@ -183,17 +194,6 @@ function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
         </button>
         {v.day && !v.time && <p className="field-hint">Chọn thêm giờ để lọc theo giờ mở cửa.</p>}
       </fieldset>
-      <label className="field">
-        <span>Mức giá</span>
-        <select value={v.priceLevel} onChange={(e) => update("priceLevel", e.target.value)}>
-          <option value="">Tất cả</option>
-          {[1, 2, 3, 4].map((n) => (
-            <option key={n} value={n}>
-              {"₫".repeat(n)} · {PRICE_LABELS[n]}
-            </option>
-          ))}
-        </select>
-      </label>
       <div className="filter-actions">
         <button type="submit" className="btn-primary">
           Tìm địa điểm
