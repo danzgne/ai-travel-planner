@@ -23,6 +23,7 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
   let w: World;
   let real: Store;
   const failFinish = { on: false };
+  const slowAbort = { on: false };
 
   const dataset: Dataset = {
     ...planData,
@@ -48,6 +49,10 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
         }
         if (failFinish.on) throw new Error("secret-diagnostic db down");
         return real.finishSave(...args);
+      },
+      async abortSave(...args) {
+        if (slowAbort.on) await new Promise((resolve) => setTimeout(resolve, 100));
+        return real.abortSave(...args);
       },
     };
     w = world(store, dataset);
@@ -383,6 +388,24 @@ describe.each(stores)("POST /v2/plans/{id}/save ($name)", (entry) => {
     const retry = await w.save(author.token, planId, { revision: 1 });
     expect(retry.status).toBe(200);
     expect(retry.get("Idempotent-Replayed")).toBeUndefined();
+  });
+
+  it("frees the lock before it answers, so a save right after a refused one goes through", async () => {
+    const { author, planId } = await w.solo();
+    control.broken = true;
+    slowAbort.on = true;
+    try {
+      expectProblem(
+        await w.save(author.token, planId, { revision: 1 }),
+        "validator-unavailable",
+        503,
+      );
+      control.broken = false;
+      expect((await w.save(author.token, planId, { revision: 1 })).status).toBe(200);
+    } finally {
+      control.broken = false;
+      slowAbort.on = false;
+    }
   });
 
   it("500 internal with a generic detail when the store fails at the end; lock released, nothing cached", async () => {

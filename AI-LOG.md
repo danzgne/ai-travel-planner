@@ -332,3 +332,12 @@ Kept: the new run passes (12 of 12 plans, 72 of 72 tool calls, 10.8 s at p90). T
 Changed: the reasons in Vietnamese and the adult tickets raised the output tokens, so the cost of one plan went from about $0.0008 to $0.0013; README and this file give the new sum. On Windows `npm test` sometimes ends with a crashed Vitest worker (`0xC0000409`, no failed assertion); it did not happen on Linux and is not fixed.
 Rejected: a `.gitleaksignore` entry for the two sample curl commands that gitleaks flagged in `PA3.md`, since it would weaken the secret check; the commands now read the public test passwords from shell variables, and the three unpushed document commits were made again.
 By hand: supplying the model key in `.env`, which the assistant did not read.
+
+## 2026-12-15: free the save lock before answering
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: why CI failed on `main` after a change to a Markdown file only.
+Kept: two save tests failed only against Postgres, both a save retried right after a refused one. The handler sent the 503, 409 or 422 and only then freed the lock in `finally`; with Postgres that `UPDATE` takes a moment, so a quick retry met the lock and got `409 save-in-progress`. The same could happen on the deployment. A new test makes `abortSave` slow on the memory store and failed with the same 409; the handler now frees the lock and then answers. Logic and responses are unchanged.
+Changed: nothing.
+Rejected: retrying the save inside the tests, which would hide a race users can hit.
+By hand: nothing.
