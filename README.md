@@ -2,6 +2,8 @@
 
 Class project for CSC13114 (23KTPM1): an agent that builds a day-by-day schedule and spending plan for a trip in Ho Chi Minh City, working only through backend tools.
 
+Deployment: <https://ai-travel-planner-3655.onrender.com>. The test accounts and how to check the milestone are in [`PA3.md`](PA3.md).
+
 ## Layout
 
 - `apps/api`: the backend (Express 5, TypeScript run directly by Node). It also serves the built web app.
@@ -33,6 +35,8 @@ Each check is one command. CI (`.github/workflows/ci.yml`) runs these exact comm
 | Format check | `npm run format:check` |
 | Type check   | `npm run typecheck`    |
 | Tests        | `npm test`             |
+
+`npm test` needs no network, model key or database. When `CI` is set it also expects `TEST_DATABASE_URL`, so the Postgres tests cannot be skipped silently in CI.
 
 `npm run format` rewrites files to match the formatter. CI also runs gitleaks on the new commits of every push and pull request to catch secrets.
 
@@ -70,7 +74,17 @@ cd travel-eval && node eval.mjs --data ../data --requests dev-set/requests.jsonl
 
 The first command calls the real model, so it needs the key in `.env` and costs money. It writes `plans.jsonl`, `tool-log.jsonl` and `usage.json` (token totals) to `runs/dev`.
 
-The committed run in [`runs/dev`](runs/dev) passes the eval ([`eval.txt`](runs/dev/eval.txt)): 12 of 12 plans with no violation, 72 of 72 tool calls with the correct structure, 7.9 s at p90, 8.6 s for the slowest plan and at most 9 tool calls in a plan. It used 23,220 input and 15,131 output tokens of `claude-haiku-5-5`, about $0.0099 at $0.10 and $0.50 per million tokens, so **one plan costs about $0.0008**.
+The committed run in [`runs/dev`](runs/dev) passes the eval ([`eval.txt`](runs/dev/eval.txt)): 12 of 12 plans with no violation, 72 of 72 tool calls with the correct structure, 10.8 s at p90, 10.8 s for the slowest plan and at most 9 tool calls in a plan.
+
+**What one plan costs.** The run used 23,436 input and 25,848 output tokens of `claude-haiku-5-5` for 12 plans ([`usage.json`](runs/dev/usage.json)), at $0.10 and $0.50 per million tokens:
+
+- input: 23,436 × $0.10 / 1,000,000 = $0.00234
+- output: 25,848 × $0.50 / 1,000,000 = $0.01292
+- total $0.01527, so **one plan costs about $0.0013**.
+
+## Reading a run log
+
+The author of a trip reads `GET /v2/runs/{runId}`, or follows the run-log link on the proposal page (`/runs/{runId}`): every tool call, each repair round, the token counts and the exact prompts.
 
 ## Deploy
 

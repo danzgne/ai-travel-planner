@@ -1,9 +1,6 @@
-import { useState } from "react";
-import { categoryLabel } from "../labels.ts";
+import { useState, type KeyboardEvent } from "react";
+import { categoryLabel, foldVi } from "../labels.ts";
 import type { PlaceSummary } from "../places.ts";
-
-const fold = (s: string) =>
-  s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
 
 interface Props {
   places: PlaceSummary[];
@@ -15,10 +12,21 @@ interface Props {
 // A name search box over the place list; the page owns what was picked.
 export function PlacePicker({ places, label, onPick, candidatesOnly }: Props) {
   const [q, setQ] = useState("");
-  const needle = fold(q.trim());
+  const needle = foldVi(q.trim());
   const hits = needle
-    ? places.filter((p) => (!candidatesOnly || p.candidate) && fold(p.name).includes(needle))
+    ? places.filter((p) => (!candidatesOnly || p.candidate) && foldVi(p.name).includes(needle))
     : [];
+  const pick = (p: PlaceSummary) => {
+    onPick(p);
+    setQ("");
+  };
+  // Enter picks the only match and never submits the form around the picker.
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const only = hits.length === 1 ? hits[0] : undefined;
+    if (only) pick(only);
+  };
   return (
     <div className="picker">
       <label className="field">
@@ -27,6 +35,7 @@ export function PlacePicker({ places, label, onPick, candidatesOnly }: Props) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          onKeyDown={onKeyDown}
           placeholder="Gõ tên địa điểm"
           autoComplete="off"
         />
@@ -35,13 +44,7 @@ export function PlacePicker({ places, label, onPick, candidatesOnly }: Props) {
         <ul className="picker-list" aria-live="polite">
           {hits.slice(0, 8).map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  onPick(p);
-                  setQ("");
-                }}
-              >
+              <button type="button" onClick={() => pick(p)}>
                 <strong>{p.name}</strong>
                 <span className="muted small">
                   {categoryLabel(p.category)} · {p.district}

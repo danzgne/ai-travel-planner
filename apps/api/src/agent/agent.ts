@@ -28,12 +28,13 @@ type PlaceSummary = {
 
 const SHORTLIST = 20;
 const PROPOSE = 12;
+const MIN_PROPOSE = 8;
 const RAIN_LIMIT = 60;
 
 const SCORE_SYSTEM =
   "You help a group plan a trip in Ho Chi Minh City. Score each place from 0 to 10 for how well " +
   "it fits the members' interests, give a one-sentence reason from the place's own data, and pick " +
-  "the part of the day that suits it. Use only the place ids you are given.";
+  "the part of the day that suits it. Use only the place ids you are given. Write each reason in Vietnamese.";
 const REPAIR_SYSTEM =
   "A trip plan breaks some rules. Choose places to remove from the plan and places to add from " +
   "the spare list, so that it can keep every rule. Use only the place ids you are given.";
@@ -127,8 +128,19 @@ function pickProposals(
     if (known.has(entry.place) && !picked.has(entry.place)) picked.set(entry.place, entry);
   }
   if (picked.size > 0) {
-    return [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+    const scored = [...picked.values()].sort((a, b) => b.score - a.score).slice(0, PROPOSE);
+    if (scored.length >= MIN_PROPOSE) return scored;
+    const rest = shortlist.filter((p) => !picked.has(p.id));
+    const topUp = fallbackOf(rest, interests).slice(0, MIN_PROPOSE - scored.length);
+    return [...scored, ...topUp];
   }
+  return fallbackOf(shortlist, interests);
+}
+
+function fallbackOf(
+  shortlist: readonly PlaceSummary[],
+  interests: ReadonlyMap<string, readonly string[]>,
+): ProposedPlace[] {
   const wanted = new Set([...interests.values()].flat());
   return shortlist.slice(0, PROPOSE).map((summary) => {
     const matched = summary.interests.filter((interest) => wanted.has(interest));
@@ -196,6 +208,8 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
       const runner = createRunner({ ctx: { trip: aliased, data }, model, now });
       let places: ProposedPlace[] = [];
       let warning: AgentWarning | null = null;
+      let shortlist: PlaceSummary[] = [];
+      const interests = new Map<string, readonly string[]>();
       try {
         const rain = new Map<string, readonly (number | null)[]>();
         for (const date of aliased.dates.filter((d) => inForecast(aliased.asOf, d))) {
@@ -204,13 +218,12 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
           };
           if (weather.rainByHour) rain.set(date, weather.rainByHour);
         }
-        const interests = new Map<string, readonly string[]>();
         for (const { id } of aliased.members) {
           const profile = runner.tool("get_profile", { member: id }) as { interests: string[] };
           interests.set(id, profile.interests);
         }
         const found = runner.tool("search_places", {}) as { places: PlaceSummary[] };
-        const shortlist = shortlistOf(aliased, data, found.places, interests, rain);
+        shortlist = shortlistOf(aliased, data, found.places, interests, rain);
         if (shortlist.length > 0) {
           const reply = await runner.ask(
             scoreReplyFor(shortlist.map((p) => p.id)),
@@ -221,6 +234,9 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
         }
       } catch (error) {
         warning = warningOf(error);
+        if (places.length === 0 && shortlist.length > 0) {
+          places = fallbackOf(shortlist, interests);
+        }
       }
       return { places, warning, run: runner.finish() };
     },

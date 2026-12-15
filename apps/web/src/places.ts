@@ -26,3 +26,13 @@ export function usePlaces() {
 }
 
 export const placeName = (byId: Map<string, PlaceSummary>, id: string) => byId.get(id)?.name ?? id;
+
+export type Hours = Record<string, [string, string][]> | null;
+
+/**
+ * Open at "HH:MM" on the weekday key ("mon" ... "sun"). Periods are [opens, closes) and already
+ * split at midnight by the API ("26:00" arrives as "24:00" on one day and "00:00"-"02:00" on the next).
+ */
+export function isOpenAt(hours: Hours, weekday: string, time: string): boolean {
+  return (hours?.[weekday] ?? []).some(([from, to]) => from <= time && time < to);
+}

@@ -1,4 +1,5 @@
 import { clearRecent } from "./recent.ts";
+import { DRAFT_PREFIX } from "./planUtil.ts";
 import { useMemo, useSyncExternalStore } from "react";
 
 export interface User {
@@ -58,6 +59,9 @@ export async function signOut() {
   }
   const id = (JSON.parse(localStorage.getItem("user") ?? "null") as User | null)?.id;
   if (id) clearRecent(id);
+  // Unsaved plan edits kept in this tab belong to the account that made them.
+  for (const key of Object.keys(sessionStorage))
+    if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
   clearSession();
 }
 

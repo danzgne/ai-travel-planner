@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
-import { api, messageOf } from "../api.ts";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link, useLocation, useParams } from "react-router";
+import { api, messageOf, problemSlug } from "../api.ts";
+import { useUser } from "../auth.ts";
+import { ErrorState, Loading } from "../components/States.tsx";
 import { imageSrc } from "../images.ts";
-import { DAYS, DAY_LABELS, KIND_LABELS, categoryGroup } from "../labels.ts";
+import { DAYS, DAY_LABELS, KIND_LABELS, categoryGroup, formatVnd, hcmNow } from "../labels.ts";
+import { isOpenAt, type Hours } from "../places.ts";
+import { NotFound } from "./NotFound.tsx";
 
 interface Credit {
   file: string;
@@ -23,18 +27,14 @@ interface Place {
   description: string;
   lat: number;
   lon: number;
-  hours: Record<string, [string, string][]> | null;
+  hours: Hours;
   hoursNote: string | null;
   images: Credit[];
   menu: { id: string; name: string; kind: string; priceVnd: number }[];
   candidate: boolean;
 }
 
-const vnd = new Intl.NumberFormat("vi-VN");
-const JS_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-
-type State =
-  { kind: "loading" } | { kind: "ok"; place: Place } | { kind: "error"; message: string };
+type State = { kind: "loading" } | { kind: "ok"; place: Place } | { kind: "error"; error: unknown };
 
 function CreditLine({ img }: { img: Credit }) {
   return (
@@ -45,8 +45,7 @@ function CreditLine({ img }: { img: Credit }) {
   );
 }
 
-function Hours({ place }: { place: Place }) {
-  const today = JS_DAYS[new Date().getDay()];
+function Hours({ place, today }: { place: Place; today: string }) {
   if (!place.hours) return <p className="muted">Chưa có giờ mở cửa.</p>;
   return (
     <table className="hours">
@@ -76,45 +75,84 @@ function Hours({ place }: { place: Place }) {
 
 export function PlaceDetail() {
   const { placeId = "" } = useParams();
+  const location = useLocation();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  // The search page passes its filters as location state, so "back" keeps them.
+  const from = (location.state as { from?: unknown } | null)?.from;
+  const backTo = `/${typeof from === "string" && from.startsWith("?") ? from : ""}`;
 
   useEffect(() => {
     let current = true;
     setState({ kind: "loading" });
-    api<Place>(`/places/${encodeURIComponent(placeId)}`)
-      .then((place) => current && setState({ kind: "ok", place }))
-      .catch((e: unknown) => {
-        if (!current) return;
-        setState({
-          kind: "error",
-          message: messageOf(e),
-        });
-      });
+    api<Place>(`/places/${encodeURIComponent(placeId)}`).then(
+      (place) => {
+        if (current) setState({ kind: "ok", place });
+      },
+      (error: unknown) => {
+        if (current) setState({ kind: "error", error });
+      },
+    );
     return () => {
       current = false;
     };
-  }, [placeId]);
+  }, [placeId, attempt]);
 
-  if (state.kind === "loading") return <p className="status">Đang tải…</p>;
-  if (state.kind === "error")
+  if (state.kind === "loading") return <Loading label="Đang tải địa điểm…" />;
+  if (state.kind === "error") {
+    if (problemSlug(state.error) === "not-found")
+      return (
+        <NotFound title="Không tìm thấy địa điểm" backTo={backTo} backLabel="← Tất cả địa điểm" />
+      );
     return (
-      <div className="status">
-        <p role="alert" className="status-error">
-          {state.message}
-        </p>
-        <Link to="/">← Quay lại danh sách</Link>
-      </div>
+      <ErrorState
+        message={messageOf(state.error)}
+        onRetry={() => setAttempt((n) => n + 1)}
+        backTo={backTo}
+        backLabel="← Tất cả địa điểm"
+      />
     );
+  }
+  return <PlaceView place={state.place} backTo={backTo} />;
+}
 
-  const p = state.place;
+interface ViewProps {
+  place: Place;
+  backTo: string;
+}
+
+function PlaceView({ place: p, backTo }: ViewProps) {
+  const user = useUser();
+  const now = hcmNow();
+  const open = p.hours ? isOpenAt(p.hours, now.day, now.time) : null;
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const bbox = [p.lon - 0.005, p.lat - 0.003, p.lon + 0.005, p.lat + 0.003].join(",");
   // ponytail: only Commons photos can be shown; data/ ships no local image files.
   const [cover, ...rest] = p.images.filter((img) => imageSrc(img.page, 800) !== null);
   const coverSrc = cover ? imageSrc(cover.page, 1600) : null;
+  const shot = lightbox === null ? undefined : rest[lightbox];
+
+  // The native dialog opens and closes with the selected photo.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (lightbox !== null && !dialog.open) dialog.showModal();
+    if (lightbox === null && dialog.open) dialog.close();
+  }, [lightbox]);
+
+  const step = (delta: number) =>
+    setLightbox((i) => (i === null ? i : (i + delta + rest.length) % rest.length));
+  const onLightboxKey = (e: KeyboardEvent<HTMLDialogElement>) => {
+    if (e.key === "ArrowRight") step(1);
+    if (e.key === "ArrowLeft") step(-1);
+  };
 
   return (
     <article className="place" data-group={categoryGroup(p.category)}>
-      <Link to="/" className="back">
+      <title>{`${p.name} · AI Travel Planner`}</title>
+      <Link to={backTo} className="back">
         ← Tất cả địa điểm
       </Link>
 
@@ -126,6 +164,11 @@ export function PlaceDetail() {
           </p>
           <h1>{p.name}</h1>
           {p.nameEn && <p className="name-en">{p.nameEn}</p>}
+          {open !== null && (
+            <p className={open ? "open-chip is-open" : "open-chip"}>
+              {open ? "Đang mở cửa" : "Đang đóng cửa"}
+            </p>
+          )}
         </div>
       </header>
       {cover && (
@@ -158,7 +201,9 @@ export function PlaceDetail() {
                       <small>{KIND_LABELS[m.kind] ?? m.kind}</small>
                     </span>
                     <span className="menu-dots" aria-hidden="true" />
-                    <span className="menu-price">{vnd.format(m.priceVnd)} ₫</span>
+                    <span className="menu-price">
+                      {m.priceVnd === 0 ? "Miễn phí" : formatVnd(m.priceVnd)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -169,17 +214,24 @@ export function PlaceDetail() {
             <section aria-labelledby="photos-heading">
               <h2 id="photos-heading">Ảnh</h2>
               <div className="gallery">
-                {rest.map((img) => {
+                {rest.map((img, i) => {
                   const src = imageSrc(img.page, 800);
                   return (
                     <figure key={img.file}>
-                      <img
-                        src={src ?? undefined}
-                        alt={p.name}
-                        width={800}
-                        height={533}
-                        loading="lazy"
-                      />
+                      <button
+                        type="button"
+                        className="gallery-open"
+                        aria-label={`Xem ảnh ${i + 1} của ${p.name}`}
+                        onClick={() => setLightbox(i)}
+                      >
+                        <img
+                          src={src ?? undefined}
+                          alt={p.name}
+                          width={800}
+                          height={533}
+                          loading="lazy"
+                        />
+                      </button>
                       <figcaption>
                         <CreditLine img={img} />
                       </figcaption>
@@ -192,9 +244,17 @@ export function PlaceDetail() {
         </div>
 
         <aside className="place-aside">
+          {user && (
+            <Link
+              to={`/trips/new?start=${encodeURIComponent(p.id)}`}
+              className="btn-primary btn-link-block"
+            >
+              Lập lịch xuất phát từ đây
+            </Link>
+          )}
           <section className="panel" aria-labelledby="hours-heading">
             <h2 id="hours-heading">Giờ mở cửa</h2>
-            <Hours place={p} />
+            <Hours place={p} today={now.day} />
             {p.hoursNote && <p className="muted small">{p.hoursNote}</p>}
           </section>
           <section className="panel" aria-labelledby="map-heading">
@@ -214,6 +274,45 @@ export function PlaceDetail() {
           </section>
         </aside>
       </div>
+
+      {rest.length > 0 && (
+        <dialog
+          ref={dialogRef}
+          className="lightbox"
+          aria-label={`Ảnh của ${p.name}`}
+          onClose={() => setLightbox(null)}
+          onKeyDown={onLightboxKey}
+        >
+          {shot && lightbox !== null && (
+            <figure className="lightbox-figure">
+              <img
+                src={imageSrc(shot.page, 1600) ?? undefined}
+                alt={p.name}
+                width={1600}
+                height={1067}
+              />
+              <figcaption>
+                {lightbox + 1}/{rest.length} · <CreditLine img={shot} />
+              </figcaption>
+            </figure>
+          )}
+          <div className="lightbox-bar">
+            <button type="button" onClick={() => step(-1)}>
+              ← Ảnh trước
+            </button>
+            <button type="button" onClick={() => step(1)}>
+              Ảnh sau →
+            </button>
+            <button
+              type="button"
+              className="lightbox-close"
+              onClick={() => dialogRef.current?.close()}
+            >
+              Đóng
+            </button>
+          </div>
+        </dialog>
+      )}
     </article>
   );
 }

@@ -5,9 +5,11 @@ import type { Spending } from "../types.ts";
 export function SpendingPanel({
   spending,
   name,
+  grouped,
 }: {
   spending: Spending;
   name: (id: string) => string;
+  grouped: boolean; // a group trip: each limit is the lowest cap in the group
 }) {
   const overTotal = spending.totalVnd > spending.budgetVnd;
   return (
@@ -24,7 +26,13 @@ export function SpendingPanel({
                 {m.limitVnd === null ? (
                   <span className="muted"> · chưa đặt mức trần</span>
                 ) : (
-                  <> / {formatVnd(m.limitVnd)}</>
+                  <>
+                    {" "}
+                    / {formatVnd(m.limitVnd)}
+                    {grouped && (
+                      <span className="muted small"> mức trần áp dụng (thấp nhất nhóm)</span>
+                    )}
+                  </>
                 )}
                 {over && <span className="spend-flag"> vượt mức trần</span>}
               </span>

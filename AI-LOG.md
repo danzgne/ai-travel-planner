@@ -6,7 +6,7 @@ One entry per task where an assistant did part of the work, written as we go.
 
 - Anthropic `claude-haiku-5-5`, called only from the backend. The key has a $5 per month spend limit (README, "Model and secrets").
 - What leaves our system: places, menu items, travel times, weather and members' interests. Never names or email addresses.
-- Cost of one plan: not measured yet. The agent arrives in PA#3.
+- Cost of one plan (measured 2026-12-15, `runs/dev/usage.json`): 23,436 input and 25,848 output tokens for 12 plans. 23,436 × $0.10/1M = $0.00234; 25,848 × $0.50/1M = $0.01292; total $0.01527, about $0.0013 a plan.
 
 ## 2026-11-25: plan PA#2 from the rubric and the brief
 
@@ -296,3 +296,39 @@ Kept: the review found no critical problem. Every route gives an outsider the sa
 Changed: an unexpected error now leaves one line in the server log instead of nothing, so a `500` on the deployment can be traced. A malformed address outside `/v2` no longer shows Express's development page with a stack trace and server paths; this is fixed in code, because setting `NODE_ENV=production` on Render would also skip the build's dev dependencies. A dropped database connection during a transaction no longer crashes the server, and an unreachable database fails after 10 s instead of hanging. A wrong password typed on the sign-in page no longer signs out a user who is already signed in. A user who leaves a proposal or a plan can now find it again under "Gần đây" on the new-trip page, kept per user in the browser, since the API has no list of a user's plans. The contract's promise that a member sees a saved plan "byte for byte" became "the same JSON", because Postgres stores it as `jsonb`.
 Rejected: a server-side list of a user's plans, which would need a new endpoint and contract the day before the deadline.
 By hand: nothing.
+
+## 2026-12-15: a model call cut off at 90 seconds (part B)
+
+Tool: Claude Code (Claude Sonnet 5.5).
+Asked for: check the 90-second limit when the model call itself is what runs out of time.
+Kept: a test first, then the fix. The SDK rejects the call with its own timeout error, which was not a `LimitReached`, so `propose` threw and the route answered `503 agent-unavailable` with no draft and no red warning. The runner now turns a rejection after 90 s into `time-limit`, and a proposal stopped before scoring offers the shortlist instead of nothing.
+Changed: nothing.
+Rejected: nothing.
+By hand: nothing.
+
+## 2026-12-15: a rubric audit and the backend fixes it found
+
+Tool: Claude Code (Claude Opus 5.5 auditing and planning, Claude Haiku 5.5 writing the code, Claude Sonnet 5.5 reviewing).
+Asked for: check the deployed project against the PA#3 rubric and fix what would lose points.
+Kept: every fix has its test first. A proposal where the model scores fewer than 8 places is topped up from the shortlist. New contract tests edit a plan as its author and press Save for each rule (closed, lowest cap, travel time, invented place, invented item, rain), and check that the other member still sees nothing. The server now checks rain against the live Open-Meteo forecast, after the contract was changed in its own commit; the command-line agent still reads the data folder. The model writes its reasons in Vietnamese.
+Changed: a browser walk-through showed the agent booking adults on free child and student tickets, because it took the cheapest ticket of a place. The first filter by ticket name still let through tickets priced by a child's height and a ticket for artists; running the choice over all 150 places found them. The implementer had hidden a type error by piping a check into `tail`, then repaired its own unpushed test commit with a fixup and an autosquash rebase, and committed the forecast code before reading its test result; all four checks were rerun afterwards. A real call to Open-Meteo timed out once, so the forecast is refreshed every 10 minutes, not every hour.
+Rejected: reading the live forecast in the command-line agent, since the committed run must be repeatable from the data folder.
+By hand: nothing.
+
+## 2026-12-15: the web app made to behave like a real site
+
+Tool: Claude Code (Claude Opus 5.5 planning, Claude Haiku 5.5 writing the code, Claude Sonnet 5.5 checking in a browser and reviewing).
+Asked for: check what the web app does, redesign its layout and interactions, and make it work on a phone, a tablet and a desktop.
+Kept: the guidebook look and the footer credits. A menu button below 900 px, loading, error, empty and not-found states, toasts and a confirm dialog without a new dependency, search by name with 24 results at a time, "open now", a page for the run log, one click to save and share, a choice of menu item on each stop, and unsaved plan edits kept in `sessionStorage` while the author looks at another page.
+Changed: a walk-through of the old pages showed the header breaking apart at 768 px, all 150 places in one page 20,000 px tall on a phone, and a time without a weekday answering with a generic error. After the redesign, the browser check found the password box squeezed to half width by its own "show" button. A second review by Claude Sonnet then found that removing the weekday chip sent a time alone and broke the search, that leaving the editor by an in-app link lost the edits, that the quantity box could not be cleared and retyped (typing 3 after Backspace gave 13), that Enter in the starting-point search ran the agent with the old start, and that "doc lap" did not find "Dinh Độc Lập". All were fixed and checked again in the browser.
+Rejected: moving to react-router's data router for its navigation blocker, a much larger change the day of the deadline; a UI or icon library.
+By hand: nothing. The web app has no unit tests; it is checked by type-check, build and the browser.
+
+## 2026-12-15: the run on the final code and the PA#3 hand-in documents
+
+Tool: Claude Code (Claude Sonnet 5.5).
+Asked for: run the agent again after today's changes, score it, and write `PA3.md` and the PA#3 self-assessment.
+Kept: the new run passes (12 of 12 plans, 72 of 72 tool calls, 10.8 s at p90). The same four checks passed in a Linux container with the network cut, `npm test` four times out of four.
+Changed: the reasons in Vietnamese and the adult tickets raised the output tokens, so the cost of one plan went from about $0.0008 to $0.0013; README and this file give the new sum. On Windows `npm test` sometimes ends with a crashed Vitest worker (`0xC0000409`, no failed assertion); it did not happen on Linux and is not fixed.
+Rejected: a `.gitleaksignore` entry for the two sample curl commands that gitleaks flagged in `PA3.md`, since it would weaken the secret check; the commands now read the public test passwords from shell variables, and the three unpushed document commits were made again.
+By hand: supplying the model key in `.env`, which the assistant did not read.

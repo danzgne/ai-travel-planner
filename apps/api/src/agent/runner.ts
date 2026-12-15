@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AgentWarning, RunLog, ToolName } from "../shared/types.ts";
-import type { ModelClient } from "./model.ts";
+import type { ModelClient, ModelReply } from "./model.ts";
 import { runTool, type ToolContext } from "./tools/index.ts";
 
 export const LIMITS = { toolCalls: 12, repairRounds: 2, seconds: 90 } as const;
@@ -31,13 +31,13 @@ export function createRunner({ ctx, model, now, previous }: RunnerDeps) {
   const before = log.seconds;
   const startedAt = now();
   const elapsed = () => before + (now() - startedAt) / 1000;
+  const timeLimit = () =>
+    new LimitReached({
+      code: "time-limit",
+      detail: `the run took more than ${LIMITS.seconds} seconds`,
+    });
   const checkTime = () => {
-    if (elapsed() > LIMITS.seconds) {
-      throw new LimitReached({
-        code: "time-limit",
-        detail: `the run took more than ${LIMITS.seconds} seconds`,
-      });
-    }
+    if (elapsed() > LIMITS.seconds) throw timeLimit();
   };
 
   return {
@@ -58,12 +58,18 @@ export function createRunner({ ctx, model, now, previous }: RunnerDeps) {
     async ask<S extends z.ZodType>(schema: S, system: string, prompt: string) {
       checkTime();
       log.prompts.push(prompt);
-      const reply = await model.complete({
-        system,
-        prompt,
-        schema: z.toJSONSchema(schema),
-        timeoutMs: Math.max(0, Math.round((LIMITS.seconds - elapsed()) * 1000)),
-      });
+      let reply: ModelReply;
+      try {
+        reply = await model.complete({
+          system,
+          prompt,
+          schema: z.toJSONSchema(schema),
+          timeoutMs: Math.max(0, Math.round((LIMITS.seconds - elapsed()) * 1000)),
+        });
+      } catch (error) {
+        if (elapsed() >= LIMITS.seconds) throw timeLimit();
+        throw error;
+      }
       log.usage.inputTokens += reply.usage.inputTokens;
       log.usage.outputTokens += reply.usage.outputTokens;
       checkTime();

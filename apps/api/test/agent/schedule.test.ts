@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { scheduleStops, type Candidate } from "../../src/agent/schedule.ts";
+import { itemFor, scheduleStops, type Candidate } from "../../src/agent/schedule.ts";
+import { createDataset } from "../../src/data/dataset.ts";
 import { validatePlan } from "../../src/rules/index.ts";
 import type { TripRequest } from "../../src/shared/types.ts";
+import { rawItem, rawPlace } from "../places/fixture.ts";
 import { data, trip } from "./fixture.ts";
 
 const rain = (date: string) => data.rain(date);
@@ -82,5 +84,90 @@ describe("scheduleStops", () => {
     const twoDays = { ...trip, dates: ["2026-12-16", "2026-12-15"] };
     const { stops } = plan(twoDays, [candidate("a"), candidate("s")]);
     expect(stops.map((s) => `${s.date} ${s.place}`)).toEqual(["2026-12-15 s", "2026-12-15 a"]);
+  });
+});
+
+describe("itemFor", () => {
+  /** One place x whose menu has the given items: [name, kind, price]. */
+  function menuOf(items: [string, string, number][]) {
+    const place = createDataset({
+      places: [rawPlace("x")],
+      menuItems: items.map(([name, kind, price], i) => ({
+        ...rawItem(`x-${i}`, "x", price),
+        name,
+        kind,
+      })),
+      travelTimes: { place_ids: ["x"], minutes: [[0]] },
+      weather: { days: {} },
+    }).place("x");
+    if (!place) throw new Error("place x is missing");
+    return place;
+  }
+
+  it("picks the adult ticket over cheaper child, student and senior concessions", () => {
+    const place = menuOf([
+      ["Vé trẻ em, học sinh, sinh viên (miễn phí)", "ticket", 0],
+      ["Vé người cao tuổi", "ticket", 30000],
+      ["Vé thông thường (người lớn)", "ticket", 60000],
+    ]);
+    expect(itemFor(place)?.name).toBe("Vé thông thường (người lớn)");
+  });
+
+  it("returns the cheapest concession when a place has only concession tickets", () => {
+    const place = menuOf([
+      ["Vé học sinh", "ticket", 20000],
+      ["Vé trẻ em", "ticket", 0],
+    ]);
+    expect(itemFor(place)?.name).toBe("Vé trẻ em");
+  });
+
+  it("keeps a free general entry selectable", () => {
+    const place = menuOf([
+      ["Vé trẻ em", "ticket", 0],
+      ["Vào cửa (miễn phí)", "ticket", 0],
+    ]);
+    expect(itemFor(place)?.name).toBe("Vào cửa (miễn phí)");
+  });
+
+  it("keeps the cheapest choice for a menu with no tickets", () => {
+    const place = menuOf([
+      ["Cà phê", "food", 50000],
+      ["Trà", "food", 30000],
+    ]);
+    expect(itemFor(place)?.name).toBe("Trà");
+  });
+
+  it("prefers an item named Vé thông thường over a child ticket listed first", () => {
+    const place = menuOf([
+      ["Vé trẻ em", "ticket", 0],
+      ["Vé thông thường", "ticket", 60000],
+    ]);
+    expect(itemFor(place)?.name).toBe("Vé thông thường");
+  });
+  it("does not pick a ticket priced by a child's height or for artists over an adult ticket", () => {
+    expect(
+      itemFor(
+        menuOf([
+          ["Vé khách lẻ (cao 0,8m–1m4)", "ticket", 180000],
+          ["Vé khách lẻ (cao trên 1m4)", "ticket", 220000],
+        ]),
+      )?.name,
+    ).toBe("Vé khách lẻ (cao trên 1m4)");
+    expect(
+      itemFor(
+        menuOf([
+          ["Vé trọn gói (dưới 1m4, cổng chính)", "ticket", 220000],
+          ["Vé trọn gói (trên 1m4)", "ticket", 300000],
+        ]),
+      )?.name,
+    ).toBe("Vé trọn gói (trên 1m4)");
+    expect(
+      itemFor(
+        menuOf([
+          ["Vé họa sĩ & nhà nghiên cứu nghệ thuật", "ticket", 100000],
+          ["Vé người lớn", "ticket", 200000],
+        ]),
+      )?.name,
+    ).toBe("Vé người lớn");
   });
 });

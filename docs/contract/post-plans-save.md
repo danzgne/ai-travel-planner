@@ -140,7 +140,9 @@ A client that gets no answer (a timeout, a dropped mobile connection, a double t
 
 ## 7. The validator
 
-It reads the shared data in `data/` (places, opening hours, menus, the motorbike travel-time matrix and the frozen forecast in `weather.json`), the trip, and, for a group trip, the group's total and caps at that moment. It reports **every** violation it finds: first the stops in plan order, then the trip's dates, then spending. Each code matches the rule of `travel-eval/eval.mjs` in the last column, so a plan this validator accepts passes the class eval.
+It reads the shared data in `data/` (places, opening hours, menus, the motorbike travel-time matrix and the forecast in `weather.json`), the trip, and, for a group trip, the group's total and caps at that moment. It reports **every** violation it finds: first the stops in plan order, then the trip's dates, then spending. Each code matches the rule of `travel-eval/eval.mjs` in the last column, so a plan this validator accepts passes the class eval.
+
+The rain rule reads the chance of rain from the Open-Meteo forecast for Ho Chi Minh City on the deployed server, refreshed every 10 minutes. A date the live forecast does not cover, or a forecast that cannot be fetched, falls back to the frozen `weather.json`. The command-line agent always reads the data folder.
 
 | `code`              | `pointer`                      | When                                                                                                                                                                                                                                                                                                           | eval rule                 |
 | ------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |

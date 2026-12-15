@@ -17,9 +17,16 @@ export function memberLimitVnd(trip: TripRequest) {
   return caps.length === 0 ? null : Math.min(...caps);
 }
 
+// Ticket names for children, students, seniors and policy groups. Matched on lowercase Vietnamese.
+const CONCESSION =
+  /trẻ em|trẻ nhỏ|em bé|học sinh|sinh viên|hssv|u22|cao tuổi|chính sách|khuyết tật|thương binh|giảm|dưới \d|cao 0,\d|họa sĩ|hoạ sĩ|nhà nghiên cứu|giảng viên/;
+
+const isConcession = (item: MenuItem) => CONCESSION.test(item.name.normalize("NFC").toLowerCase());
+
 export function itemFor(place: Place): MenuItem | undefined {
   const tickets = place.menu.filter((item) => item.kind === "ticket");
-  const choices = tickets.length > 0 ? tickets : place.menu;
+  const adult = tickets.filter((item) => !isConcession(item));
+  const choices = adult.length > 0 ? adult : tickets.length > 0 ? tickets : place.menu;
   return choices.reduce<MenuItem | undefined>(
     (cheapest, item) =>
       cheapest === undefined || item.priceVnd < cheapest.priceVnd ? item : cheapest,

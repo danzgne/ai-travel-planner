@@ -1,4 +1,4 @@
-# Self-assessment: PA#2
+# Self-assessment: PA#3
 
 Submitted by:
 
@@ -6,26 +6,23 @@ Submitted by:
 - 23127260, Tô Minh Thắng
 - 23127351, Lê Minh Đức
 
-Total we claim: 94 / 100
+Total we claim: 89 / 100
 
-| Criterion                      | Max | We claim | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------ | --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Rules file                  | 15  | 14       | `AGENTS.md`: Stack, Commands, Conventions, Never. The Never list is about this product (no model key in the browser, no real model call in tests, never edit a test, the eval data or a validator rule to pass a check). Lines 35 and 36 (the last two Never rules) trace to AI-LOG 2026-11-26 "implement the plan-save endpoint" and "write the plan-save contract tests". Rewritten by hand in commit `b0c08c7` (PR #7) |
-| 2. Permissions and secrets     | 10  | 9        | `AGENTS.md` "Permissions" (allowed, ask first, never), enforced in `.claude/settings.json`. `.env.example` lists every variable with no value. CI job `secrets` runs gitleaks on every push and PR. README "Model and secrets" states the $5 per month spend limit                                                                                                                                                        |
-| 3. One command for every check | 10  | 9        | README "Checks": `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`. `.github/workflows/ci.yml` runs exactly these four. The CI run for tag `pa2` (PA2.md) checks a clean checkout                                                                                                                                                                                                                   |
-| 4. CI that blocks a merge      | 20  | 20       | `docs/pa2/branch-protection-1.webp` to `-3.webp`: PR required, the five checks required, up to date, no bypass. PR #3: tests-only commit `3eba514` red (run 45680538157), merge blocked (`docs/pa2/plans-save-blocked.webp`); commit `5ffcaf0` green (run 45681012230). Every commit on `main` after `9e88817` is a PR merge                                                                                              |
-| 5. Contract                    | 25  | 23       | `docs/contract/post-plans-save.md`: section 2 who may call it (author only; 404 for anyone who cannot see the plan, 403 for a member who can), sections 3 and 4 request and Plan shapes with field rules, section 5 order of checks, section 6 idempotency on (`planId`, `revision`), section 7 validator codes, section 8 every problem type with its status, section 9 changes                                          |
-| 6. Contract tests that bite    | 15  | 14       | `apps/api/test/contract/plans-save.test.ts`, 41 tests: all ten problem types, ownership (403 vs 404), replay with `Idempotent-Replayed`, `save-in-progress`, every validator code. Runs in the required `test` job. Tests (`3eba514`) and code (`5ffcaf0`) in separate commits. Deliberate break: PR #5, red run 45750788014                                                                                              |
-| 7. AI-LOG.md                   | 5   | 5        | `AI-LOG.md`: tool and part for every task (Claude Code, Codex, Antigravity (Gemini), none). The contract has its own entry (2026-11-25). Real Changed and Rejected lines in the 2026-11-26 entries (replay aliasing the live plan, the retry key, CRLF on Windows, the hand rewrite of `AGENTS.md`)                                                                                                                       |
+| Criterion                                | Max | We claim | Evidence                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------- | --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Search and groups, on your deployment | 20  | 18       | Deployment and accounts in `PA3.md`. Search and detail: `apps/api/src/places/`, `apps/web/src/pages/Search.tsx`, `PlaceDetail.tsx`. Invite, total, own cap only (`403 not-own-cap`): `apps/api/src/groups/`, tests `apps/api/test/contract/groups.test.ts`, `spending-cap.test.ts`. Credits in the footer    |
+| 2. The agent, through the seven tools    | 25  | 22       | `apps/api/src/agent/` (`tools/`, `runner.ts`, `agent.ts`), limit tests `apps/api/test/agent/agent.test.ts`, run log `GET /v2/runs/{id}` and `/runs/{id}`, model and cost in README and `AI-LOG.md`. Commit `9291c1d` fixes the 90-second limit when the model call itself times out (test `3024b4f`)         |
+| 3. The two confirmations                 | 15  | 14       | `apps/api/src/proposals/`, `apps/api/src/plans-v2/`; tests `apps/api/test/contract/proposals.test.ts`, `plans.test.ts`, `plans-save.test.ts`, `edited-save.test.ts`. 8 to 12 places: test `6269dec`, fix `2725e45`                                                                                           |
+| 4. The validator in the backend          | 20  | 18       | `apps/api/src/rules/`, tests `apps/api/test/rules/` (test `a740f2c` before code `d4e3d83`). Save on an edited schedule, one case per rule: `e56c3b6`. Live forecast for the rain rule: contract `9449126`, test `431b5d4`, code `ee9bd91`. Directed saves on the deployment: `docs/pa3/deployment-checks.md` |
+| 5. The agent command and a first eval    | 10  | 9        | README "Run the agent on the dev set"; `runs/dev` with `eval.txt`: PASS, 12/12 plans, 72/72 tool calls. `data/` and `travel-eval/` are as published                                                                                                                                                          |
+| 6. Tests first, one part per commit      | 5   | 3        | Rule and limit tests land before the code. In part B many commits were made within the same minute, so a marker may read them as split afterwards. The fixes of 15 December are test-then-code pairs                                                                                                         |
+| 7. AI-LOG.md                             | 5   | 5        | `AI-LOG.md`: tool and part for every task, with Changed and Rejected lines, for example the agent booking adults on child tickets and how it was found                                                                                                                                                       |
 
 ## What we did not manage
 
-- The validator and the contract tests run on a small fixture data set and an in-memory store. The class's shared place data arrives on 27 November, after this deadline, so nothing is tested on real opening hours, menus or travel times yet.
-- The `save-in-progress` lock lives in one process's memory. It would not stop two saves running on two server instances.
-- Sign-in does not exist yet. The tests use a fake token verifier, so "who may call it" is checked on fake identities only.
-- The cost of one plan is not measured. The agent arrives in PA#3.
-- Only two `AGENTS.md` lines come from incidents. The third one we cite (the `CLAUDE.md` import) is a design decision. Much of the scaffold and harness was kept as the assistant drafted it, as the "Changed: nothing" entries in AI-LOG show.
-
-## What we would do differently
-
-Write each AI-LOG entry right after the task. The entries for the contract and for this paperwork were only added at the end.
+- Part B's history has several commits in the same minute, which weakens the evidence that each part was done in its own step. We did not rewrite history to hide it.
+- The agent's limits are counted per proposal, not per trip: asking for a new proposal starts a new run.
+- A malformed model reply during a repair round ends in `503 agent-unavailable` and the draft of that step is lost.
+- The shared data has no place without hours, price or menu, so that rule is shown by tests only.
+- The agent picks the cheapest adult ticket by name. It does not know weekday and weekend prices, so it can book a weekday ticket on a weekend.
+- On one of our Windows machines `npm test` sometimes ends with a crashed Vitest worker (exit code `0xC0000409`, no failed assertion). In a Linux container with the network cut it passed 4 times out of 4.

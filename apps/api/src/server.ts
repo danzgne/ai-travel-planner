@@ -7,9 +7,18 @@ import { createApp } from "./app.ts";
 import { loadDataset } from "./data/dataset.ts";
 import { createMemoryStore } from "./store/memory.ts";
 import { createPgStore } from "./store/pg.ts";
+import { createLiveRain, withLiveRain } from "./weather/live.ts";
 
 const dataDir = fileURLToPath(new URL("../../../data", import.meta.url));
-const data = await loadDataset(dataDir);
+const frozen = await loadDataset(dataDir);
+// The rain rule follows the live Open-Meteo forecast; LIVE_WEATHER=off keeps the data folder.
+const liveWeather = process.env.LIVE_WEATHER !== "off";
+const live = createLiveRain({ fetch });
+const data = liveWeather ? withLiveRain(frozen, live) : frozen;
+if (liveWeather) {
+  await live.refresh();
+  setInterval(() => void live.refresh(), 600_000).unref();
+}
 const port = Number(process.env.PORT ?? 3000);
 const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
 

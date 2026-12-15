@@ -65,3 +65,19 @@ export interface Proposal {
   runId: string;
   planId: string | null;
 }
+// GET /v2/runs/{runId}: the log of the agent run behind a proposal (trips contract section 6).
+export interface ToolCall {
+  seq: number;
+  tool: string;
+  args: unknown;
+}
+export interface RunLog {
+  id: string;
+  tripId: string;
+  toolCalls: ToolCall[];
+  repairRounds: number;
+  seconds: number;
+  rounds: { violations: Violation[] }[];
+  prompts: string[];
+  usage: { inputTokens: number; outputTokens: number };
+}

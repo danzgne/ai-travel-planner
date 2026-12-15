@@ -9,14 +9,16 @@ interface Props {
   plan: Plan;
   members: { id: string; name: string }[];
   byId: Map<string, PlaceSummary>;
+  grouped: boolean;
 }
 
 // What a group member sees: the last saved version, read-only.
-export function SavedPlan({ plan, members, byId }: Props) {
+export function SavedPlan({ plan, members, byId, grouped }: Props) {
   const { menus } = useMenus(plan.stops.map((s) => s.place));
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Thành viên";
   return (
     <>
+      <title>Lịch trình đã lưu · AI Travel Planner</title>
       <p className="panel saved-note">
         Lịch trình do <strong>{nameOf(plan.authorId)}</strong> chia sẻ
         {plan.savedAt && ` lúc ${new Date(plan.savedAt).toLocaleString("vi-VN")}`}. Bạn chỉ xem
@@ -41,7 +43,7 @@ export function SavedPlan({ plan, members, byId }: Props) {
           </ol>
         </div>
       ))}
-      <SpendingPanel spending={plan.spending} name={nameOf} />
+      <SpendingPanel spending={plan.spending} name={nameOf} grouped={grouped} />
     </>
   );
 }
