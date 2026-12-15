@@ -34,7 +34,7 @@ The first command calls the real model and needs `ANTHROPIC_API_KEY`. The commit
 
 ## Screen recording
 
-To be added: one group plan from the request to Save on the deployment, at most 5 minutes.
+[One group plan from the request to Save on the deployment](https://youtu.be/UZwUL0a7mUw), under 5 minutes.
 
 ## How the agent works
 
