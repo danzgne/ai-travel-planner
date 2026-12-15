@@ -341,3 +341,12 @@ Kept: two save tests failed only against Postgres, both a save retried right aft
 Changed: nothing.
 Rejected: retrying the save inside the tests, which would hide a race users can hit.
 By hand: nothing.
+
+## 2026-12-15: line up the search filters
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: why the "Mức giá" select on the search page sat lower than the others.
+Kept: the filters grid aligned items to the bottom of each row, and the price select shared a row with the taller "Mở cửa vào lúc" fieldset, so it dropped to the level of the "Đang mở cửa" button. The grid now has four columns: type, district, setting and price on the first row, and the opening-time fieldset on its own row with day, time and the button in the same columns. Checked in the browser at 1280, 768 and 375 pixels wide.
+Changed: nothing.
+Rejected: nudging the price select with a margin, which would break when the fieldset's hint line appears.
+By hand: nothing.
