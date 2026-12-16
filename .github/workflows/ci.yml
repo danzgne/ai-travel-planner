@@ -5,12 +5,13 @@ on:
   push:
     branches: [main]
     tags: ["pa*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -85,3 +86,62 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
+
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_MODEL || 'claude-haiku-5-5' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Prepare dev request list
+        shell: bash
+        run: |
+          mkdir -p /tmp/ci-eval
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node -e '
+              const fs = require("node:fs");
+              const keep = new Set(["d01", "d03", "d04", "d08"]);
+              const lines = fs.readFileSync("travel-eval/dev-set/requests.jsonl", "utf8")
+                .split("\n").filter((l) => l.trim() && keep.has(JSON.parse(l).id));
+              fs.writeFileSync("/tmp/ci-eval/dev-requests.jsonl", lines.join("\n") + "\n");
+            '
+          else
+            cp travel-eval/dev-set/requests.jsonl /tmp/ci-eval/dev-requests.jsonl
+          fi
+      - name: Run agent and score dev set
+        shell: bash
+        run: |
+          npm run agent:run -- --data data --requests /tmp/ci-eval/dev-requests.jsonl --out /tmp/ci-eval/dev
+          node travel-eval/eval.mjs \
+            --data data \
+            --requests /tmp/ci-eval/dev-requests.jsonl \
+            --plans /tmp/ci-eval/dev/plans.jsonl \
+            --tools /tmp/ci-eval/dev/tool-log.jsonl \
+            --json /tmp/ci-eval/dev/eval.json
+          cat /tmp/ci-eval/dev/usage.json
+      - name: Run agent and score own requests
+        shell: bash
+        run: |
+          if [ -f eval/requests.jsonl ]; then
+            npm run agent:run -- --data data --requests eval/requests.jsonl --out /tmp/ci-eval/own
+            node travel-eval/eval.mjs \
+              --data data \
+              --requests eval/requests.jsonl \
+              --plans /tmp/ci-eval/own/plans.jsonl \
+              --tools /tmp/ci-eval/own/tool-log.jsonl \
+              --json /tmp/ci-eval/own/eval.json
+            cat /tmp/ci-eval/own/usage.json
+          fi
+      - name: Upload eval outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-run-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/ci-eval
+          retention-days: 14
