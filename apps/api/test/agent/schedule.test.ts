@@ -85,6 +85,60 @@ describe("scheduleStops", () => {
     const { stops } = plan(twoDays, [candidate("a"), candidate("s")]);
     expect(stops.map((s) => `${s.date} ${s.place}`)).toEqual(["2026-12-15 s", "2026-12-15 a"]);
   });
+
+  it("with balanceDays, seeds every day of a tight multi-day budget so no day is empty", () => {
+    const every = {
+      mon: [["08:00", "22:00"]] as [string, string][],
+      tue: [["08:00", "22:00"]] as [string, string][],
+      wed: [["08:00", "22:00"]] as [string, string][],
+      thu: [["08:00", "22:00"]] as [string, string][],
+      fri: [["08:00", "22:00"]] as [string, string][],
+      sat: [["08:00", "22:00"]] as [string, string][],
+      sun: [["08:00", "22:00"]] as [string, string][],
+    };
+    const multiData = createDataset({
+      places: [
+        rawPlace("s", { opening_hours: every }),
+        rawPlace("p1", { opening_hours: every }),
+        rawPlace("p2", { opening_hours: every }),
+        rawPlace("p3", { opening_hours: every }),
+        rawPlace("p4", { opening_hours: every }),
+      ],
+      menuItems: [
+        rawItem("s-t", "s", 0),
+        rawItem("p1-t", "p1", 60_000),
+        rawItem("p2-t", "p2", 60_000),
+        rawItem("p3-t", "p3", 40_000),
+        rawItem("p4-t", "p4", 40_000),
+      ],
+      travelTimes: {
+        place_ids: ["s", "p1", "p2", "p3", "p4"],
+        minutes: Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => 10)),
+      },
+      weather: { days: {} },
+    });
+    const threeDays: TripRequest = {
+      id: "multi-tight",
+      asOf: "2026-12-14",
+      dates: ["2026-12-16", "2026-12-17", "2026-12-18"],
+      hours: { from: "09:00", to: "18:00" },
+      startingPoint: "s",
+      members: [{ id: "me", capVnd: null }],
+      budget: { kind: "individual", amountVnd: 140_000 },
+      interests: { me: ["history"] },
+    };
+    const candidates = [
+      candidate("p1", { score: 10 }),
+      candidate("p2", { score: 9 }),
+      candidate("p3", { score: 8 }),
+      candidate("p4", { score: 7 }),
+    ];
+    const { stops } = scheduleStops(threeDays, multiData, candidates, () => undefined, {
+      balanceDays: true,
+    });
+    expect(new Set(stops.map((s) => s.date))).toEqual(new Set(threeDays.dates));
+    expect(validatePlan(stops, threeDays, multiData)).toEqual([]);
+  });
 });
 
 describe("itemFor", () => {

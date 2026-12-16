@@ -79,43 +79,143 @@ function slotFor(place: Place, day: Day, arrive: number) {
   return null;
 }
 
+function remainingPerPersonVnd(trip: TripRequest, spentEachVnd: number): number | null {
+  const limit = memberLimitVnd(trip);
+  const groupShare =
+    trip.budget.kind === "group" && trip.members.length > 0
+      ? Math.floor(trip.budget.totalVnd / trip.members.length)
+      : null;
+  const ceiling =
+    limit !== null && groupShare !== null ? Math.min(limit, groupShare) : (limit ?? groupShare);
+  return ceiling === null ? null : Math.max(0, ceiling - spentEachVnd);
+}
+
+function pickBestStop(
+  trip: TripRequest,
+  data: Dataset,
+  candidates: readonly Candidate[],
+  day: Day,
+  now: number,
+  at: string,
+  used: ReadonlySet<string>,
+  spentEachVnd: number,
+  maxPriceVnd?: number,
+) {
+  let best: { place: Place; item: MenuItem; start: number; end: number; key: number } | null = null;
+  for (const candidate of candidates) {
+    const place = data.place(candidate.place);
+    const item = place && itemFor(place);
+    const travel = place ? data.travelMinutes(at, place.id) : null;
+    if (!place || !item || used.has(place.id) || travel === null) continue;
+    if (!canAfford(trip, spentEachVnd, item.priceVnd)) continue;
+    if (maxPriceVnd !== undefined && !candidate.pinned && item.priceVnd > maxPriceVnd) continue;
+    const arrive = now + travel;
+    const slot = slotFor(place, day, arrive);
+    if (!slot) continue;
+    const key =
+      (candidate.pinned ? PINNED : 0) +
+      candidate.score +
+      (slotAt(slot.start) === candidate.slot ? SLOT_MATCH : 0) -
+      (slot.start - arrive) / 30 -
+      travel / 15;
+    if (!best || key > best.key) best = { place, item, ...slot, key };
+  }
+  return best;
+}
+
 export function scheduleStops(
   trip: TripRequest,
   data: Dataset,
   candidates: readonly Candidate[],
   rain: Rain,
+  options?: { balanceDays?: boolean },
 ) {
   const everyone = trip.members.map((m) => m.id);
   const from = parseClock(trip.hours.from) ?? 0;
   const close = parseClock(trip.hours.to) ?? 24 * 60;
   const used = new Set<string>();
-  const stops: Stop[] = [];
+  const dates = [...trip.dates].sort();
   let spentEachVnd = 0;
 
-  for (const date of [...trip.dates].sort()) {
+  if (options?.balanceDays && dates.length > 1) {
+    const states = dates.map((date) => ({
+      day: { date, weekday: weekdayOf(date), rain: rain(date), close },
+      now: from,
+      at: trip.startingPoint,
+      stops: [] as Stop[],
+    }));
+    // Seed at least one stop per day first, keeping each seed within a fair share of the remaining budget.
+    states.forEach((state, index) => {
+      const remainingDays = states.length - index;
+      const remaining = remainingPerPersonVnd(trip, spentEachVnd);
+      const fairShare = remaining === null ? undefined : Math.floor(remaining / remainingDays);
+      const best =
+        pickBestStop(
+          trip,
+          data,
+          candidates,
+          state.day,
+          state.now,
+          state.at,
+          used,
+          spentEachVnd,
+          fairShare,
+        ) ??
+        pickBestStop(trip, data, candidates, state.day, state.now, state.at, used, spentEachVnd);
+      if (!best) return;
+      used.add(best.place.id);
+      spentEachVnd += best.item.priceVnd;
+      state.stops.push({
+        date: state.day.date,
+        place: best.place.id,
+        start: formatClock(best.start),
+        end: formatClock(best.end),
+        items: [{ item: best.item.id, qty: 1, for: everyone }],
+      });
+      state.now = best.end;
+      state.at = best.place.id;
+    });
+    // Fill remaining slots on each day in chronological order.
+    for (const state of states) {
+      while (state.stops.length < MAX_STOPS_PER_DAY) {
+        const best = pickBestStop(
+          trip,
+          data,
+          candidates,
+          state.day,
+          state.now,
+          state.at,
+          used,
+          spentEachVnd,
+        );
+        if (!best) break;
+        used.add(best.place.id);
+        spentEachVnd += best.item.priceVnd;
+        state.stops.push({
+          date: state.day.date,
+          place: best.place.id,
+          start: formatClock(best.start),
+          end: formatClock(best.end),
+          items: [{ item: best.item.id, qty: 1, for: everyone }],
+        });
+        state.now = best.end;
+        state.at = best.place.id;
+      }
+    }
+    const stops = states.flatMap((s) => s.stops);
+    const unplacedPins = candidates
+      .filter((c) => c.pinned && !used.has(c.place))
+      .map((c) => c.place);
+    return { stops, unplacedPins };
+  }
+
+  const stops: Stop[] = [];
+  for (const date of dates) {
     const day: Day = { date, weekday: weekdayOf(date), rain: rain(date), close };
     let now = from;
     let at = trip.startingPoint;
     for (let count = 0; count < MAX_STOPS_PER_DAY; count++) {
-      let best: { place: Place; item: MenuItem; start: number; end: number; key: number } | null =
-        null;
-      for (const candidate of candidates) {
-        const place = data.place(candidate.place);
-        const item = place && itemFor(place);
-        const travel = place ? data.travelMinutes(at, place.id) : null;
-        if (!place || !item || used.has(place.id) || travel === null) continue;
-        if (!canAfford(trip, spentEachVnd, item.priceVnd)) continue;
-        const arrive = now + travel;
-        const slot = slotFor(place, day, arrive);
-        if (!slot) continue;
-        const key =
-          (candidate.pinned ? PINNED : 0) +
-          candidate.score +
-          (slotAt(slot.start) === candidate.slot ? SLOT_MATCH : 0) -
-          (slot.start - arrive) / 30 -
-          travel / 15;
-        if (!best || key > best.key) best = { place, item, ...slot, key };
-      }
+      const best = pickBestStop(trip, data, candidates, day, now, at, used, spentEachVnd);
       if (!best) break;
       used.add(best.place.id);
       spentEachVnd += best.item.priceVnd;

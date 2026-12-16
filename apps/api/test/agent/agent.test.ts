@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createAgent } from "../../src/agent/agent.ts";
 import type { ModelClient, ModelRequest } from "../../src/agent/model.ts";
+import { createDataset } from "../../src/data/dataset.ts";
 import type { Proposal, TripRequest } from "../../src/shared/types.ts";
+import { rawItem, rawPlace, week } from "../places/fixture.ts";
 import { data } from "./fixture.ts";
 
 const trip: TripRequest = {
@@ -278,5 +280,65 @@ describe("agent.schedule pins", () => {
     const result = await agent.schedule(trip, proposal, { pinned: [lowest.place], removed: [] });
     if (!result.ok) throw new Error("expected a draft");
     expect(result.draft.stops.map((s) => s.place)).toContain(lowest.place);
+  });
+
+  it("prioritizes places open during the requested hours ahead of daytime-only interest matches", async () => {
+    const daytime = week({
+      tue: [["08:00", "17:00"]],
+    });
+    const lateOpen = week({
+      tue: [["18:00", "24:00"]],
+    });
+    const places = [
+      rawPlace("s", { opening_hours: week({ tue: [["00:00", "24:00"]] }) }),
+      ...Array.from({ length: 22 }, (_, i) =>
+        rawPlace(`day-${String(i).padStart(2, "0")}`, {
+          interests: ["history", "art"],
+          opening_hours: daytime,
+        }),
+      ),
+      rawPlace("night-cafe", {
+        interests: ["cafe"],
+        opening_hours: lateOpen,
+      }),
+    ];
+    const items = places.map((p) => rawItem(`${p.id}-t`, p.id, 0));
+    const lateData = createDataset({
+      places,
+      menuItems: items,
+      travelTimes: {
+        place_ids: places.map((p) => p.id),
+        minutes: places.map(() => places.map(() => 10)),
+      },
+      weather: { days: { "2026-12-15": { rain: Array.from({ length: 24 }, () => 0) } } },
+    });
+    const requests: ModelRequest[] = [];
+    const model: ModelClient = {
+      complete(request) {
+        requests.push(request);
+        return Promise.resolve({
+          text: JSON.stringify({
+            places: [{ place: "night-cafe", score: 7, reason: "Open late.", slot: "evening" }],
+          }),
+          usage: { inputTokens: 100, outputTokens: 20 },
+        });
+      },
+    };
+    const agent = createAgent({ data: lateData, model, now: () => 0 });
+    const lateTrip: TripRequest = {
+      id: "late-1",
+      asOf: "2026-12-14",
+      dates: ["2026-12-15"],
+      hours: { from: "21:30", to: "23:30" },
+      startingPoint: "s",
+      members: [{ id: "me", capVnd: null }],
+      budget: { kind: "individual", amountVnd: 100_000 },
+      interests: { me: ["history", "art"] },
+    };
+    const proposal = await agent.propose(lateTrip);
+    expect(requests[0]?.prompt).toContain('"id":"night-cafe"');
+    const result = await agent.schedule(lateTrip, proposal, { pinned: [], removed: [] });
+    expect(result.ok && result.draft.violations).toEqual([]);
+    expect(result.ok && result.draft.stops.map((s) => s.place)).toEqual(["night-cafe"]);
   });
 });
