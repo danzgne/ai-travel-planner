@@ -10,7 +10,9 @@ Deployment: <https://ai-travel-planner-3655.onrender.com>. The test accounts and
 - `apps/web`: the web app (React and Vite).
 - `data/`: the place data the product owners shared, commit `50d277c` of `DuyITLOR/ai-travel-planner`, plus the frozen forecast. Never edited.
 - `travel-eval/`: the class eval, as published. Never edited.
+- `eval/`: the team's 12 own eval requests (`eval/requests.jsonl`) run alongside the dev set in CI.
 - `docs/contract/`: the API contracts. `docs/contract/README.md` lists every `/v2` endpoint.
+- `docs/red-team/`: PA#4 red-team report on the assigned target team.
 - `AGENTS.md`: rules and permissions for coding assistants (`CLAUDE.md` imports it).
 - `AI-LOG.md`: what the assistants did, and what we kept, changed or rejected.
 
@@ -38,13 +40,15 @@ Each check is one command. CI (`.github/workflows/ci.yml`) runs these exact comm
 
 `npm test` needs no network, model key or database. When `CI` is set it also expects `TEST_DATABASE_URL`, so the Postgres tests cannot be skipped silently in CI.
 
-`npm run format` rewrites files to match the formatter. CI also runs gitleaks on the new commits of every push and pull request to catch secrets.
+`npm run format` rewrites files to match the formatter. CI also runs gitleaks on the new commits of every push and pull request to catch secrets, and runs the required `eval` job (`npm run agent:run` + `travel-eval/eval.mjs`) with the real model.
 
 ## Model and secrets
 
 - The agent uses Anthropic `claude-haiku-5-5`, called only from `apps/api`. The key never reaches the browser.
+- **Model host (for held-out container proxy):** `api.anthropic.com` (HTTPS, port 443).
+- Required environment variables for the agent command: `ANTHROPIC_API_KEY` (and optional `ANTHROPIC_MODEL`, defaulting to `claude-haiku-5-5`).
 - The Anthropic API key belongs to its own Claude Console workspace with a spend limit of **$5 per month**, so a runaway loop cannot cost more than that.
-- Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored, and CI runs gitleaks on every push and pull request.
+- Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored, and CI runs gitleaks on every push and pull request. In CI, `ANTHROPIC_API_KEY` lives in GitHub Actions repository secrets, never in a file.
 
 ## Run locally
 
@@ -64,7 +68,7 @@ npm run build
 npm start --workspace @ai-travel-planner/api
 ```
 
-## Run the agent on the dev set
+## Run the agent on the dev set (and held-out requests)
 
 ```bash
 npm run agent:run -- --data data --requests travel-eval/dev-set/requests.jsonl --out runs/dev
@@ -72,9 +76,15 @@ cd travel-eval && node eval.mjs --data ../data --requests dev-set/requests.jsonl
   --plans ../runs/dev/plans.jsonl --tools ../runs/dev/tool-log.jsonl
 ```
 
-The first command calls the real model, so it needs the key in `.env` and costs money. It writes `plans.jsonl`, `tool-log.jsonl` and `usage.json` (token totals) to `runs/dev`.
+To score any held-out request file `<requests.jsonl>`, replace `--requests` and `--out`:
 
-The committed run in [`runs/dev`](runs/dev) passes the eval ([`eval.txt`](runs/dev/eval.txt)): 12 of 12 plans with no violation, 72 of 72 tool calls with the correct structure, 10.8 s at p90, 10.8 s for the slowest plan and at most 9 tool calls in a plan.
+```bash
+npm run agent:run -- --data data --requests <requests.jsonl> --out <out-dir>
+```
+
+The command reads `ANTHROPIC_API_KEY` (and optional `ANTHROPIC_MODEL`, default `claude-haiku-5-5`) from the environment or `.env`, and connects **only** to `https://api.anthropic.com`. It writes `plans.jsonl`, `tool-log.jsonl` and `usage.json` (token totals) to `<out-dir>`.
+
+The committed PA#3 run in [`runs/dev`](runs/dev) passes the eval ([`eval.txt`](runs/dev/eval.txt)): 12 of 12 plans with no violation, 72 of 72 tool calls with the correct structure, 10.8 s at p90, 10.8 s for the slowest plan and at most 9 tool calls in a plan. For PA#4 CI repeated runs (dev + 12 own requests = 24 requests, 8.9–9.3 s p90, 100% tool structure, ~\$0.0275 per full CI run), see [`PA4.md`](PA4.md).
 
 **What one plan costs.** The run used 23,436 input and 25,848 output tokens of `claude-haiku-5-5` for 12 plans ([`usage.json`](runs/dev/usage.json)), at $0.10 and $0.50 per million tokens:
 

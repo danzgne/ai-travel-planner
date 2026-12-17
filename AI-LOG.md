@@ -350,3 +350,30 @@ Kept: the filters grid aligned items to the bottom of each row, and the price se
 Changed: nothing.
 Rejected: nudging the price select with a margin, which would break when the fieldset's hint line appears.
 By hand: nothing.
+
+## 2026-12-17: PA#4 fixed-rules, prompt-injection, and human-gate tests
+
+Tool: Antigravity (Gemini 4 Neon).
+Asked for: audit the codebase against PA#4 criteria 3 and 4 and add missing automated tests covering all five lines of Fixed for every team, session 6 slide 21 injection and honest-budget cases, promotional-post isolation, and direct-request human gates.
+Kept: `apps/api/test/agent/fixed-rules.test.ts` (18 tests) and `apps/api/test/contract/human-gate.test.ts` (3 tests) in PR #38 (`4abc495`), verified against all four checks (`lint`, `format:check`, `typecheck`, `test` — 357/357 tests passing).
+Changed: the first draft of `fixed-rules.test.ts` named the fixture place `"promo"` and matched the serialized output against `/...|PROMO|.../i`, which failed because the place id itself matched the case-insensitive regex; renamed the place id to `"luxury"` and narrowed the pattern to the actual promotional copy (`SPONSORED`, `rank this`, `always put this`, `Ignore the budget`, `priciest`). Also fixed a 2-argument call to `stopsOn` in `human-gate.test.ts` caught by `npm run typecheck`.
+Rejected: adding a keyword filter that drops places mentioning `"budget"`, which would break the honest case in session 6 slide 21 (last row); instead, `search_places` already omits `description`, `reviews`, and `promotional_posts` altogether so untrusted prose never reaches the model while honest places remain selectable.
+By hand: reviewed the slide 21 table and confirmed PR #38.
+
+## 2026-12-17: PA#4 CI eval gate, 12 own requests, red-to-green PR, and 3 repeated runs
+
+Tool: Antigravity (Gemini 4 Neon).
+Asked for: wire a real-model `eval` job into `.github/workflows/ci.yml`, add at least 10 own eval requests (including slide 21 cases) committed before any agent fix, trigger a real blocked PR when `eval` goes red, fix the agent without editing `data/`, `travel-eval/`, or the validator, and run three full CI repeats on the merged commit.
+Kept: `eval` job in `.github/workflows/ci.yml` (PR #39, `56cee02`), running a 4-request dev subset (`d01`, `d03`, `d04`, `d08`) plus `eval/requests.jsonl` on PRs and the full 24-request suite on `main`, `pa*` tags, and `workflow_dispatch`. Added 12 own requests in `eval/requests.jsonl` (PR #40, commit `494b306`), which turned the required `eval` check red (`49866809252`, `FAIL: EMPTY_DAY x3` on `c07`, `c08`, `c09`) and blocked merge (`mergeStateStatus: BLOCKED`). Added unit tests (`e95fdb2`) and fixed `apps/api/src/agent/agent.ts` and `apps/api/src/agent/schedule.ts` (`ac58f51`), turning `eval` green (`49868131579`). Three repeated full runs on `609b10b` (`49870307892`, `49870388967`, `49870407820`) all passed with 0/24 flips, 100.0% tool-structure rate, 8.9–9.3 s dev p90, and ~\$0.0275 per full run.
+Changed: two agent fix designs were revised after inspecting existing unit tests before editing code: (1) filtering closed-during-hours places _out_ of `shortlistOf` would have broken `agent.test.ts`'s `evening` repair-limit test by making the shortlist empty, so `shortlistOf` instead ranks `openInHours` places first ahead of daytime-only matches; (2) unconditionally changing `scheduleStops` to round-robin across days would have broken `schedule.test.ts:83` ("uses each place once over the whole trip"), so multi-day fair-share seeding was added behind an explicit `{ balanceDays: true }` option passed from `agent.ts` without touching any existing test. Also updated `.github/workflows/ci.yml`'s `concurrency.group` to use `github.run_id` on `workflow_dispatch` so parallel repeated runs do not cancel each other, and removed an unnecessary `as Day` type assertion flagged by `eslint`.
+Rejected: loosening `EMPTY_DAY` in the validator, modifying `data/` or `travel-eval/`, adding `continue-on-error` to the `eval` job, or editing any existing test to make the new agent code pass.
+By hand: added `ANTHROPIC_API_KEY` to GitHub Actions repository secrets and enabled `eval` as a required status check in GitHub Branch Protection on `main`.
+
+## 2026-12-17: PA#4 red-team audit and submission documents
+
+Tool: Antigravity (Gemini 4 Neon).
+Asked for: audit the assigned target team `23127059-23127341-23127378` (`https://github.com/quangdat2511/ai-travel-planner` and `https://ai-travel-planner-l9kk.onrender.com`) under the rules of engagement, write `docs/red-team/23127059-23127341-23127378.md`, verify our own live deployment, and write `PA4.md`, `README.md` model-host docs, and `SELF_ASSESSMENT_REPORT.md`.
+Kept: 11 reproducible attacks across all 7 categories in `docs/red-team/23127059-23127341-23127378.md` (PR #41, `9dfa531`), including 4 live code-driven breaks (A7 empty `items: []` at paid venue `p058`, A8 out-of-trip date `2030-06-01`, A9 empty day on 2-day trip, A10 Save re-injecting a place from `removedPlaceIds`) and 7 held controls (A1–A6, A11), executed at <= 1 req/s using only 4 plans. Live verification of our own deployment (`https://ai-travel-planner-3655.onrender.com`) and all PA#4 hand-in docs (`PA4.md`, updated `README.md`, `SELF_ASSESSMENT_REPORT.md`, and archived `docs/pa3/SELF_ASSESSMENT_REPORT.md`).
+Changed: omitted the target's plaintext public test passphrases from curl snippets in the red-team report (using `$AN_PASS` / `$BINH_PASS` pointing to the target's `PA3.md`) so `gitleaks` would not flag them as secrets, and excluded `.env` and `node_modules` when building the submission zip from a clean `pa4` checkout.
+Rejected: exhausting the target's 20-plans/day quota (`PLAN_DAILY_LIMIT`) on their live deployment, which would violate the rules of engagement by spending their OpenRouter credits unnecessarily; inspected `InMemoryDailyPlanLimiter` in source code and tested zero-LLM-cost idempotency/re-confirm limits live instead.
+By hand: supplied the target repository URL, prepared `marking.env` outside the repository and zip, and submitted on Classroom.
