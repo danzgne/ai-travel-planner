@@ -20,7 +20,7 @@ Total we claim: 94 / 100
 ## What we did not manage
 
 - **Maps on some networks.** The map of a place and the map of visits load from OpenStreetMap in the browser. On one of our connections the internet provider's DNS does not resolve it, and both maps stay blank. With another DNS server the name resolves. Loading the map through our own server would solve it.
-- **The free instance sleeps.** Our scheduled ping asks for a run every 10 minutes, but GitHub runs it only every few hours. The first visit after a quiet period can wait up to a minute.
+- **The free instance needs help to stay awake.** Our scheduled ping asks for a run every 10 minutes, but GitHub runs it only every few hours. Since 24 December an uptime monitor calls `/health` every 5 minutes. If that monitor stops, the instance can sleep again, and the first visit can wait up to a minute.
 - **The agent takes no wish.** The request has no field for "a film" or "time for photographs", and the agent always takes the cheapest ticket. That is where it lost in the comparison.
 - **The comparison is small.** Ten requests, planned by someone who knows the app. A person new to it may get other numbers.
 - **The alert covers agent runs only.** It would not catch the incident of our post-mortem, and it runs inside the API, so it cannot report that the API itself is down.

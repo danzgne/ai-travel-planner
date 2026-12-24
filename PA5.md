@@ -2,7 +2,7 @@
 
 Team: Nguyễn Hoàng Đăng (`23127166`), Tô Minh Thắng (`23127260`), Lê Minh Đức (`23127351`).
 
-- **Site:** <https://ai-travel-planner-3655.onrender.com> (HTTPS, Render free instance and Neon Postgres). A sleeping instance can take up to a minute to answer the first request.
+- **Site:** <https://ai-travel-planner-3655.onrender.com> (HTTPS, Render free instance and Neon Postgres). An uptime monitor calls `/health` every 5 minutes to keep the free instance awake; if it does sleep, the first request can take up to a minute.
 - **Version:** <https://ai-travel-planner-3655.onrender.com/version> answers `{ commit, startedAt }`, and the footer of every page shows the same commit. Compare it with `git rev-parse pa5^{commit}`.
 - **Accounts for each role:** in `ACCESS.md`, in the zip and not in the repository.
 - **Walkthrough recording:** in this [Google Drive folder](https://drive.google.com/drive/folders/1Gydx--StD97QoRKHi5248AV3O4RFhzGO?usp=sharing), made after the tag `pa5`
