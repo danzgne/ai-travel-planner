@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Dataset } from "../../data/dataset.ts";
+import { holidayName } from "../../data/holidays.ts";
 import { date, defineTool, ok } from "./define.ts";
 
 const DAY_MS = 86_400_000;
@@ -19,8 +20,10 @@ export const getWeather = defineTool(
   z.strictObject({ date, hour: z.int().min(0).max(23).optional() }),
   ({ trip, data }, { date: day, hour }) => {
     const rain = forecastRain(trip.asOf, data, day);
-    if (!rain) return ok({ date: day, forecast: false });
-    if (hour === undefined) return ok({ date: day, forecast: true, rainByHour: rain });
-    return ok({ date: day, hour, forecast: true, rain: rain[hour] ?? null });
+    const holiday = holidayName(day);
+    const base = { date: day, ...(holiday && { holiday }) };
+    if (!rain) return ok({ ...base, forecast: false });
+    if (hour === undefined) return ok({ ...base, forecast: true, rainByHour: rain });
+    return ok({ ...base, hour, forecast: true, rain: rain[hour] ?? null });
   },
 );

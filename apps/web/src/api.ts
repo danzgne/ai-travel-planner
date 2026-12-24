@@ -45,6 +45,10 @@ const MESSAGES: Record<string, string> = {
   "save-in-progress": "Đang có một lần lưu khác, hãy thử lại sau giây lát.",
   "not-plan-author": "Chỉ người lập lịch mới được sửa hoặc lưu lịch trình này.",
   "validator-unavailable": "Chưa kiểm tra được lịch trình lúc này, hãy thử lại sau.",
+  "not-allowed": "Tài khoản của bạn không có quyền làm việc này.",
+  "check-in-required": "Hãy check-in tại địa điểm này trước khi đánh giá.",
+  "not-opted-in": "Hãy bật tìm bạn đồng hành để xem người khác.",
+  "not-shared": "Hãy lưu lịch trình cho nhóm trước đã.",
   internal: "Máy chủ gặp lỗi, hãy thử lại sau.",
 };
 

@@ -4,9 +4,17 @@ import { useConfirm } from "./components/ConfirmDialog.tsx";
 import { RequireUser } from "./components/RequireUser.tsx";
 import { ScrollToTop } from "./components/ScrollToTop.tsx";
 import { useToast } from "./components/Toast.tsx";
+import { Version } from "./components/Version.tsx";
 import { signOut, useUser } from "./auth.ts";
+import { useRole } from "./me.ts";
 import { AcceptInvite } from "./pages/AcceptInvite.tsx";
+import { Admin } from "./pages/Admin.tsx";
+import { Companions } from "./pages/Companions.tsx";
 import { GroupDetail } from "./pages/GroupDetail.tsx";
+import { MyPlaces } from "./pages/MyPlaces.tsx";
+import { Ops } from "./pages/Ops.tsx";
+import { Posts } from "./pages/Posts.tsx";
+import { Trace } from "./pages/Trace.tsx";
 import { NewTrip } from "./pages/NewTrip.tsx";
 import { PlanRoute } from "./pages/PlanRoute.tsx";
 import { Proposal } from "./pages/Proposal.tsx";
@@ -20,6 +28,7 @@ import { RunLogPage } from "./pages/RunLog.tsx";
 
 export function App() {
   const user = useUser();
+  const role = useRole();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const askConfirm = useConfirm();
@@ -91,8 +100,14 @@ export function App() {
               <>
                 <NavLink to="/trips/new">Lập lịch trình</NavLink>
                 <NavLink to="/groups">Nhóm</NavLink>
-                <NavLink to="/profile">Hồ sơ</NavLink>
-                <span className="nav-name">{user.displayName}</span>
+                <NavLink to="/posts">Bảng tin</NavLink>
+                <NavLink to="/companions">Bạn đồng hành</NavLink>
+                <NavLink to="/me">Của tôi</NavLink>
+                {(role === "admin" || role === "observer") && <NavLink to="/ops">Vận hành</NavLink>}
+                {role === "admin" && <NavLink to="/admin">Quản trị</NavLink>}
+                <NavLink to="/profile" title={user.displayName}>
+                  Hồ sơ
+                </NavLink>
                 <button type="button" onClick={() => void onSignOut()}>
                   Đăng xuất
                 </button>
@@ -173,6 +188,54 @@ export function App() {
               </RequireUser>
             }
           />
+          <Route
+            path="/posts"
+            element={
+              <RequireUser>
+                <Posts />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/companions"
+            element={
+              <RequireUser>
+                <Companions />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/me"
+            element={
+              <RequireUser>
+                <MyPlaces />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/ops"
+            element={
+              <RequireUser>
+                <Ops />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/ops/runs/:runId"
+            element={
+              <RequireUser>
+                <Trace />
+              </RequireUser>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RequireUser>
+                <Admin />
+              </RequireUser>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -184,6 +247,7 @@ export function App() {
           <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>, ghi nguồn ở từng địa điểm.
           Thời tiết từ <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).
         </p>
+        <Version />
       </footer>
     </>
   );

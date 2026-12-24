@@ -5,6 +5,10 @@ import { createAgent } from "./agent/agent.ts";
 import { createAnthropicModel, modelConfig } from "./agent/anthropic.ts";
 import { createApp } from "./app.ts";
 import { loadDataset } from "./data/dataset.ts";
+import { createAlertWatcher, webhookNotifier } from "./obs/alerts.ts";
+import { createLogger } from "./obs/logger.ts";
+import { readCommit } from "./obs/version.ts";
+import { createMatcher } from "./social/matcher.ts";
 import { createMemoryStore } from "./store/memory.ts";
 import { createPgStore } from "./store/pg.ts";
 import { createLiveRain, withLiveRain } from "./weather/live.ts";
@@ -30,16 +34,27 @@ const store = databaseUrl ? await createPgStore(databaseUrl) : createMemoryStore
 // No key, no agent: proposals answer 503, everything else works.
 const config = modelConfig(process.env);
 if (!config) console.warn("ANTHROPIC_API_KEY is not set: the planner is unavailable.");
-const agent = config
-  ? createAgent({
-      data,
-      model: createAnthropicModel({
-        client: new Anthropic({ apiKey: config.apiKey }),
-        model: config.model,
-      }),
-      now: Date.now,
+const model = config
+  ? createAnthropicModel({
+      client: new Anthropic({ apiKey: config.apiKey }),
+      model: config.model,
     })
   : undefined;
+const agent = model ? createAgent({ data, model, now: Date.now }) : undefined;
+
+const now = () => new Date();
+const logger = createLogger({ store, now, write: (line) => console.log(line) });
+const webhook = process.env.ALERT_WEBHOOK_URL;
+const alerts = createAlertWatcher({
+  store,
+  logger,
+  now,
+  notify: webhook ? webhookNotifier(webhook) : undefined,
+});
+// A run checks the alert as it ends; this also resolves it when no run follows.
+setInterval(() => void alerts.check(), 300_000).unref();
+const commit = readCommit(process.env);
+const spendCapUsd = Number(process.env.MODEL_SPEND_CAP_USD) || undefined;
 
 createApp({
   webRoot: existsSync(webRoot) ? webRoot : undefined,
@@ -47,6 +62,17 @@ createApp({
   store,
   agent,
   publicUrl: process.env.PUBLIC_URL,
+  logger,
+  alerts,
+  matcher: createMatcher(model),
+  commit,
+  spendCapUsd,
 }).listen(port, () => {
-  console.log(`API listening on http://localhost:${port}`);
+  logger.log("info", "server.started", {}, { port, commit, model: config?.model ?? "none" });
+});
+
+// Render sends SIGTERM before a new release takes over: keep the last lines.
+process.once("SIGTERM", () => {
+  logger.log("info", "server.stopping");
+  void logger.flush().finally(() => process.exit(0));
 });

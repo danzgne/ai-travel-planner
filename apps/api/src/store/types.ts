@@ -1,4 +1,8 @@
 import type { AgentWarning, ProposedPlace, RunLog, Stop } from "../shared/types.ts";
+import type { ExtraStore } from "./extra-types.ts";
+
+export * from "./extra-types.ts";
+
 export type User = { id: string; email: string; displayName: string; interests: string[] };
 export type UserWithHash = User & { passwordHash: string };
 
@@ -53,10 +57,16 @@ export type StoredPlan = {
   savedRevision: number | null;
   /** ISO 8601 UTC, or null. */
   savedAt: string | null;
+  /** The author let the group edit this plan. */
+  coEditing: boolean;
+  /** Who made the current revision; null while it is still the first one. */
+  editedBy: string | null;
 };
 
-/** Later tasks add methods here and to both implementations. Plain types only: ISO strings, numbers. */
-export type Store = {
+/** Plain types only: ISO strings, numbers. */
+export type Store = CoreStore & ExtraStore;
+
+export type CoreStore = {
   /** Resolves `undefined` when the email already has an account. `email` arrives normalized. */
   createUser(input: {
     email: string;
@@ -92,7 +102,8 @@ export type Store = {
   trip(id: string): Promise<StoredTrip | undefined>;
   /** True once any plan of the trip has a saved revision. */
   hasSavedPlan(tripId: string): Promise<boolean>;
-  createRun(tripId: string, log: RunLog): Promise<StoredRun>;
+  /** `id` lets the caller log lines under the run's id before the run is stored. */
+  createRun(tripId: string, log: RunLog, id?: string): Promise<StoredRun>;
   run(id: string): Promise<StoredRun | undefined>;
   updateRun(id: string, log: RunLog): Promise<void>;
   createProposal(input: {
@@ -117,7 +128,8 @@ export type Store = {
     authorId: string;
     stops: Stop[];
     warning: AgentWarning | null;
-    runId: string;
+    /** Null for a plan made by hand. */
+    runId: string | null;
   }): Promise<StoredPlan>;
   plan(id: string): Promise<StoredPlan | undefined>;
   /** Atomic on `revision`: stores the stops at revision + 1. A stale revision changes nothing. */
@@ -125,7 +137,9 @@ export type Store = {
     id: string,
     revision: number,
     stops: Stop[],
+    editedBy?: string,
   ): Promise<StoredPlan | { currentRevision: number } | undefined>;
+  setCoEditing(id: string, enabled: boolean): Promise<StoredPlan | undefined>;
   /** Atomic: takes the save lock when it is free or older than SAVE_LOCK_TTL_MS before `now`. */
   beginSave(id: string, now: Date): Promise<boolean>;
   /**

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { categoryLabel, foldVi } from "../labels.ts";
+import { startDrag } from "../planUtil.ts";
 import type { PlaceSummary } from "../places.ts";
 
 interface Props {
@@ -7,10 +8,11 @@ interface Props {
   label: string;
   onPick: (p: PlaceSummary) => void;
   candidatesOnly?: boolean;
+  draggable?: boolean;
 }
 
 // A name search box over the place list; the page owns what was picked.
-export function PlacePicker({ places, label, onPick, candidatesOnly }: Props) {
+export function PlacePicker({ places, label, onPick, candidatesOnly, draggable }: Props) {
   const [q, setQ] = useState("");
   const needle = foldVi(q.trim());
   const hits = needle
@@ -44,6 +46,17 @@ export function PlacePicker({ places, label, onPick, candidatesOnly }: Props) {
         <ul className="picker-list" aria-live="polite">
           {hits.slice(0, 8).map((p) => (
             <li key={p.id}>
+              {draggable && (
+                <span
+                  className="drag-handle"
+                  draggable
+                  title="Kéo vào một ngày"
+                  aria-hidden="true"
+                  onDragStart={(e) => startDrag(e, { place: p.id })}
+                >
+                  ⠿
+                </span>
+              )}
               <button type="button" onClick={() => pick(p)}>
                 <strong>{p.name}</strong>
                 <span className="muted small">

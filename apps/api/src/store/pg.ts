@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { createPgExtra } from "./extra-pg.ts";
 import { CLAIM_TTL_MS, SAVE_LOCK_TTL_MS } from "./types.ts";
 import type {
   Member,
@@ -81,6 +82,8 @@ type PlanRow = {
   run_id: string | null;
   saved_revision: number | null;
   saved_at: Date | null;
+  co_editing: boolean;
+  edited_by: string | null;
 };
 const toPlan = (r: PlanRow): StoredPlan => ({
   id: r.id,
@@ -92,6 +95,8 @@ const toPlan = (r: PlanRow): StoredPlan => ({
   runId: r.run_id,
   savedRevision: r.saved_revision,
   savedAt: r.saved_at ? r.saved_at.toISOString() : null,
+  coEditing: r.co_editing,
+  editedBy: r.edited_by,
 });
 
 const json = (value: unknown) => (value === null ? null : JSON.stringify(value));
@@ -147,6 +152,7 @@ async function withMembers(db: pg.Pool, rows: GroupRow[]): Promise<StoredGroup[]
 
 function storeOn(pool: pg.Pool): Store {
   return {
+    ...createPgExtra(pool),
     async createUser({ email, passwordHash, displayName }) {
       try {
         const { rows } = await pool.query<UserRow>(
@@ -304,10 +310,10 @@ function storeOn(pool: pg.Pool): Store {
       );
       return rowCount === 1;
     },
-    async createRun(tripId, log) {
+    async createRun(tripId, log, id = randomUUID()) {
       const { rows } = await pool.query<RunRow>(
         "INSERT INTO runs (id, trip_id, log) VALUES ($1, $2, $3) RETURNING *",
-        [randomUUID(), tripId, json(log)],
+        [id, tripId, json(log)],
       );
       return toRun(inserted(rows));
     },
@@ -375,10 +381,11 @@ function storeOn(pool: pg.Pool): Store {
       const row = rows[0];
       return row && toPlan(row);
     },
-    async updatePlanStops(id, revision, stops) {
+    async updatePlanStops(id, revision, stops, editedBy) {
       const { rows } = await pool.query<PlanRow>(
-        "UPDATE plans SET stops = $3, revision = revision + 1 WHERE id = $1 AND revision = $2 RETURNING *",
-        [id, revision, json(stops)],
+        `UPDATE plans SET stops = $3, revision = revision + 1, edited_by = $4
+         WHERE id = $1 AND revision = $2 RETURNING *`,
+        [id, revision, json(stops), editedBy ?? null],
       );
       if (rows[0]) return toPlan(rows[0]);
       const { rows: now } = await pool.query<{ revision: number }>(
@@ -386,6 +393,13 @@ function storeOn(pool: pg.Pool): Store {
         [id],
       );
       return now[0] && { currentRevision: now[0].revision };
+    },
+    async setCoEditing(id, enabled) {
+      const { rows } = await pool.query<PlanRow>(
+        "UPDATE plans SET co_editing = $2 WHERE id = $1 RETURNING *",
+        [id, enabled],
+      );
+      return rows[0] && toPlan(rows[0]);
     },
     async beginSave(id, now) {
       const staleBefore = new Date(now.getTime() - SAVE_LOCK_TTL_MS);

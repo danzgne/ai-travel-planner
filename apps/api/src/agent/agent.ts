@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Dataset, Place } from "../data/dataset.ts";
+import { holidayHoursUnsure, holidayName } from "../data/holidays.ts";
 import { parseClock, weekdayOf } from "../data/time.ts";
 import type {
   Agent,
@@ -88,8 +89,10 @@ function shortlistOf(
   found: readonly PlaceSummary[],
   interests: ReadonlyMap<string, readonly string[]>,
   rain: ReadonlyMap<string, readonly (number | null)[]>,
+  visited: ReadonlySet<string>,
 ) {
   const wanted = [...interests.values()].flat();
+  const onHoliday = trip.dates.some((date) => holidayName(date) !== undefined);
   return found
     .filter((summary) => {
       const place = data.place(summary.id);
@@ -109,12 +112,18 @@ function shortlistOf(
       return {
         summary,
         openInHours,
+        unsure: onHoliday && holidayHoursUnsure(place?.hoursNote ?? null) ? 1 : 0,
+        seen: visited.has(summary.id) ? 1 : 0,
         fit: wanted.filter((interest) => summary.interests.includes(interest)).length,
       };
     })
     .sort(
       (a, b) =>
-        b.openInHours - a.openInHours || b.fit - a.fit || (a.summary.id < b.summary.id ? -1 : 1),
+        b.openInHours - a.openInHours ||
+        a.unsure - b.unsure ||
+        a.seen - b.seen ||
+        b.fit - a.fit ||
+        (a.summary.id < b.summary.id ? -1 : 1),
     )
     .slice(0, SHORTLIST)
     .map(({ summary }) => summary);
@@ -124,10 +133,12 @@ function scorePrompt(
   trip: TripRequest,
   interests: ReadonlyMap<string, readonly string[]>,
   shortlist: readonly PlaceSummary[],
+  holidays: readonly { date: string; name: string }[],
 ) {
   return JSON.stringify({
     dates: trip.dates,
     hours: trip.hours,
+    ...(holidays.length > 0 && { publicHolidays: holidays }),
     members: [...interests].map(([member, list]) => ({ member, interests: list })),
     places: shortlist.map(({ id, name, category, setting, interests: tags }) => ({
       id,
@@ -193,6 +204,10 @@ function check(runner: Runner, stops: readonly Stop[]) {
     violations: Violation[];
   };
   runner.log.rounds.push({ violations });
+  runner.observe("plan.checked", {
+    round: runner.log.rounds.length,
+    violations: violations.map((v) => v.code),
+  });
   return { spending, violations };
 }
 
@@ -225,32 +240,41 @@ function applyRepair(
 
 export function createAgent({ data, model, now }: AgentDeps): Agent {
   return {
-    async propose(trip) {
+    async propose(trip, observe) {
       const { trip: aliased } = aliasMembers(trip);
-      const runner = createRunner({ ctx: { trip: aliased, data }, model, now });
+      const runner = createRunner({ ctx: { trip: aliased, data }, model, now, observe });
       let places: ProposedPlace[] = [];
       let warning: AgentWarning | null = null;
       let shortlist: PlaceSummary[] = [];
       const interests = new Map<string, readonly string[]>();
       try {
         const rain = new Map<string, readonly (number | null)[]>();
-        for (const date of aliased.dates.filter((d) => inForecast(aliased.asOf, d))) {
+        const holidays: { date: string; name: string }[] = [];
+        const known = (d: string) => inForecast(aliased.asOf, d) || holidayName(d) !== undefined;
+        for (const date of aliased.dates.filter(known)) {
           const weather = runner.tool("get_weather", { date }) as {
             rainByHour?: (number | null)[];
+            holiday?: string;
           };
           if (weather.rainByHour) rain.set(date, weather.rainByHour);
+          if (weather.holiday) holidays.push({ date, name: weather.holiday });
         }
+        const visited = new Set<string>();
         for (const { id } of aliased.members) {
-          const profile = runner.tool("get_profile", { member: id }) as { interests: string[] };
+          const profile = runner.tool("get_profile", { member: id }) as {
+            interests: string[];
+            visited?: string[];
+          };
           interests.set(id, profile.interests);
+          for (const place of profile.visited ?? []) visited.add(place);
         }
         const found = runner.tool("search_places", {}) as { places: PlaceSummary[] };
-        shortlist = shortlistOf(aliased, data, found.places, interests, rain);
+        shortlist = shortlistOf(aliased, data, found.places, interests, rain, visited);
         if (shortlist.length > 0) {
           const reply = await runner.ask(
             scoreReplyFor(shortlist.map((p) => p.id)),
             SCORE_SYSTEM,
-            scorePrompt(aliased, interests, shortlist),
+            scorePrompt(aliased, interests, shortlist, holidays),
           );
           places = pickProposals(reply, shortlist, interests);
         }
@@ -263,7 +287,7 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
       return { places, warning, run: runner.finish() };
     },
 
-    async schedule(trip, proposal, choice: Choice) {
+    async schedule(trip, proposal, choice: Choice, observe) {
       const { trip: aliased, memberId } = aliasMembers(trip);
       const removed = new Set(choice.removed);
       const proposed = new Set(proposal.places.map((p) => p.place));
@@ -284,6 +308,7 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
         model,
         now,
         previous: proposal.run,
+        observe,
       });
       let stops = first.stops;
       let best: { stops: Stop[]; violations: Violation[] } = { stops, violations: [] };
@@ -299,6 +324,10 @@ export function createAgent({ data, model, now }: AgentDeps): Agent {
             });
           }
           runner.log.repairRounds += 1;
+          runner.observe("repair.round", {
+            round: runner.log.repairRounds,
+            violations: round.violations.map((v) => v.code),
+          });
           const spare = proposal.places.filter(
             (p) => !removed.has(p.place) && !candidates.some((c) => c.place === p.place),
           );

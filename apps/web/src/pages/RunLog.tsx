@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, messageOf, problemSlug } from "../api.ts";
+import { ReportList } from "../components/ReportList.tsx";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { violationText } from "../components/Violations.tsx";
+import { useRole } from "../me.ts";
+import { usePlaces } from "../places.ts";
 import type { RunLog } from "../types.ts";
 import { NotFound } from "./NotFound.tsx";
 
@@ -20,6 +23,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export function RunLogPage() {
   const { runId = "" } = useParams();
+  const role = useRole();
+  const { byId } = usePlaces();
   const [run, setRun] = useState<RunLog | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -72,8 +77,15 @@ export function RunLogPage() {
       </Link>
       <h1>Nhật ký chạy của trợ lý</h1>
       <p className="lede">
-        Chỉ người lập lịch xem được. Lời nhắc gửi cho mô hình chỉ có địa điểm và sở thích.
+        Chỉ người lập lịch và quản trị viên xem được. Lời nhắc gửi cho mô hình chỉ có địa điểm và sở
+        thích.
       </p>
+
+      {(role === "admin" || role === "observer") && (
+        <p>
+          <Link to={`/ops/runs/${run.id}`}>Xem trace từng bước</Link>
+        </p>
+      )}
 
       <dl className="run-stats">
         <Stat label="Thời gian" value={`${run.seconds} / ${LIMITS.seconds} giây`} />
@@ -82,6 +94,13 @@ export function RunLogPage() {
         <Stat label="Token đầu vào" value={run.usage.inputTokens.toLocaleString("vi-VN")} />
         <Stat label="Token đầu ra" value={run.usage.outputTokens.toLocaleString("vi-VN")} />
       </dl>
+
+      {run.reports.length > 0 && (
+        <div className="run-block">
+          <h2>Điểm dừng bị báo có vấn đề</h2>
+          <ReportList reports={run.reports} byId={byId} runLinks={false} />
+        </div>
+      )}
 
       <div className="panel run-block">
         <h2>Lượt tra cứu của trợ lý</h2>

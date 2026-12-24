@@ -15,6 +15,11 @@ export function aliasMembers(trip: TripRequest): MemberAliases {
       interests: Object.fromEntries(
         pairs.map(({ member, alias }) => [alias, trip.interests[member.id] ?? []]),
       ),
+      ...(trip.visited && {
+        visited: Object.fromEntries(
+          pairs.map(({ member, alias }) => [alias, trip.visited?.[member.id] ?? []]),
+        ),
+      }),
     },
     memberId: (alias) => idOf.get(alias),
   };

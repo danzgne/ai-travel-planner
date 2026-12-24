@@ -11,7 +11,10 @@ export async function tripRequestOf(store: Store, trip: StoredTrip): Promise<Tri
   const members = group
     ? group.members.map((m) => ({ id: m.userId, capVnd: m.capVnd }))
     : [{ id: trip.authorId, capVnd: null }];
-  const profiles = await Promise.all(members.map((m) => store.userById(m.id)));
+  const [profiles, visits] = await Promise.all([
+    Promise.all(members.map((m) => store.userById(m.id))),
+    Promise.all(members.map((m) => store.visits(m.id))),
+  ]);
   return {
     id: trip.id,
     asOf: trip.asOf,
@@ -23,5 +26,10 @@ export async function tripRequestOf(store: Store, trip: StoredTrip): Promise<Tri
       ? { kind: "group", totalVnd: group.totalVnd }
       : { kind: "individual", amountVnd: trip.amountVnd ?? 0 },
     interests: Object.fromEntries(members.map((m, i) => [m.id, profiles[i]?.interests ?? []])),
+    ...(visits.some((v) => v.length > 0) && {
+      visited: Object.fromEntries(
+        members.map((m, i) => [m.id, (visits[i] ?? []).map((v) => v.placeId)]),
+      ),
+    }),
   };
 }

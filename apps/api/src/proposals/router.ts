@@ -1,13 +1,18 @@
+import { randomUUID } from "node:crypto";
 import express, { type Response } from "express";
 import { createRateLimiter } from "../agent/rate-limit.ts";
 import { requireUser } from "../auth/require-user.ts";
 import { readJsonObject, sendIssues } from "../body.ts";
 import type { Dataset } from "../data/dataset.ts";
 import { isUuid } from "../ids.ts";
+import type { AlertWatcher } from "../obs/alerts.ts";
+import { requestIds, tagRequest } from "../obs/http.ts";
+import { errorText, type Logger } from "../obs/logger.ts";
+import { checkPlan } from "../plans-v2/check.ts";
 import { planView } from "../plans-v2/view.ts";
 import { sendNotFound, sendProblem } from "../problems.ts";
-import { priceStops, validatePlan } from "../rules/index.ts";
-import type { Agent, Choice } from "../shared/types.ts";
+import { priceStops } from "../rules/index.ts";
+import type { Agent, Choice, RunLog, RunObserver } from "../shared/types.ts";
 import type { Store, StoredProposal } from "../store/types.ts";
 import { tripRequestOf } from "../trips/trip-request.ts";
 
@@ -62,7 +67,16 @@ function readChoice(
   return issues.length > 0 ? { issues } : { choice: lists };
 }
 
-export function proposalsRouter(store: Store, data: Dataset, now: () => Date, agent?: Agent) {
+type ProposalsOptions = {
+  store: Store;
+  data: Dataset;
+  now: () => Date;
+  logger: Logger;
+  alerts: AlertWatcher;
+  agent?: Agent;
+};
+
+export function proposalsRouter({ store, data, now, logger, alerts, agent }: ProposalsOptions) {
   const router = express.Router();
   const signedIn = requireUser(store, now);
   // One limiter for the whole app: proposing and confirming both take from it.
@@ -90,6 +104,25 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
     sendLimited(res, taken);
     return !taken.ok;
   };
+  const observer =
+    (res: Response): RunObserver =>
+    (event, data) =>
+      logger.log(data.ok === false ? "warn" : "info", event, requestIds(res), data);
+  /** Logs a run that ended with no plan. */
+  const logFailure = (res: Response, phase: string, startedAt: number, error: unknown) => {
+    logger.log("error", "run.failed", requestIds(res), {
+      phase,
+      seconds: Math.round((performance.now() - startedAt) / 100) / 10,
+      error: errorText(error),
+    });
+    void alerts.check();
+  };
+  const totals = (run: RunLog) => ({
+    seconds: run.seconds,
+    toolCalls: run.toolCalls.length,
+    repairRounds: run.repairRounds,
+    ...run.usage,
+  });
   /** The caller's own proposal with its trip, or undefined. */
   const ownProposal = async (id: string, userId: string) => {
     const proposal = isUuid(id) ? await store.proposal(id) : undefined;
@@ -105,19 +138,28 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
     if (!agent) return unavailable(res);
     if (limited(res, userId)) return;
 
+    const runId = randomUUID();
+    const ids = tagRequest(res, { runId, tripId });
+    logger.log("info", "run.started", ids);
+    const startedAt = performance.now();
     let proposed;
     try {
-      proposed = await agent.propose(await tripRequestOf(store, trip));
+      proposed = await agent.propose(await tripRequestOf(store, trip), observer(res));
     } catch (error) {
-      console.error("agent.propose failed:", error instanceof Error ? error.message : error);
+      logFailure(res, "propose", startedAt, error);
       return unavailable(res);
     }
-    const run = await store.createRun(trip.id, proposed.run);
+    const run = await store.createRun(trip.id, proposed.run, runId);
     const proposal = await store.createProposal({
       tripId: trip.id,
       places: proposed.places,
       warning: proposed.warning,
       runId: run.id,
+    });
+    logger.log("info", "run.proposed", tagRequest(res, { proposalId: proposal.id }), {
+      places: proposed.places.length,
+      ...totals(proposed.run),
+      ...(proposed.warning && { warning: proposed.warning.code }),
     });
     res.status(201).json(proposalView(proposal));
   });
@@ -159,20 +201,28 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
         }
         const run = await store.run(proposal.runId);
         if (!run) throw new Error("The proposal's run is missing");
+        const ids = tagRequest(res, { runId: run.id, tripId: trip.id, proposalId: proposal.id });
+        logger.log("info", "run.confirmed", ids, {
+          pinned: read.choice.pinned.length,
+          removed: read.choice.removed.length,
+        });
         const request = await tripRequestOf(store, trip);
+        const startedAt = performance.now();
         let result;
         try {
           result = await agent.schedule(
             request,
             { places: proposal.places, warning: proposal.warning, run: run.log },
             read.choice,
+            observer(res),
           );
         } catch (error) {
-          console.error("agent.schedule failed:", error instanceof Error ? error.message : error);
+          logFailure(res, "schedule", startedAt, error);
           await release();
           return unavailable(res);
         }
         if (!result.ok) {
+          logger.log("warn", "run.unschedulable", ids, { places: result.unschedulablePins });
           await release();
           return sendProblem(
             res,
@@ -194,15 +244,22 @@ export function proposalsRouter(store: Store, data: Dataset, now: () => Date, ag
         if (!(await store.finishProposal(proposal.id, plan.id))) {
           throw new Error("The proposal was taken over during its confirmation");
         }
-        res
-          .status(201)
-          .json(
-            planView(
-              plan,
-              validatePlan(plan.stops, request, data),
-              priceStops(plan.stops, request, data),
-            ),
-          );
+        const planIds = tagRequest(res, { planId: plan.id });
+        const violations = checkPlan({
+          stops: plan.stops,
+          request,
+          data,
+          where: "confirm",
+          log: (level, event, fields) => logger.log(level, event, planIds, fields),
+        });
+        logger.log("info", "run.planned", planIds, {
+          ...totals(draft.run),
+          stops: plan.stops.length,
+          violations: violations.length,
+          ...(draft.warning && { warning: draft.warning.code }),
+        });
+        void alerts.check();
+        res.status(201).json(planView(plan, violations, priceStops(plan.stops, request, data)));
       } finally {
         if (!planned) await store.releaseProposal(proposal.id);
       }

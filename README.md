@@ -96,9 +96,15 @@ The committed PA#3 run in [`runs/dev`](runs/dev) passes the eval ([`eval.txt`](r
 
 The author of a trip reads `GET /v2/runs/{runId}`, or follows the run-log link on the proposal page (`/runs/{runId}`): every tool call, each repair round, the token counts and the exact prompts.
 
+## Operations
+
+- `GET /version` and the page footer show the deployed commit.
+- Admin and observer accounts open `/ops`: the dashboard and SLO, the logs by any id, the trace of a run, the planning sessions and the alert history. What each line holds is in [`docs/contract/observability.md`](docs/contract/observability.md).
+- `node --env-file=<file> apps/api/src/cli/marking-accounts.ts <site URL>` creates one account per role on the database of `DATABASE_URL` and writes the git-ignored `ACCESS.md`.
+
 ## Deploy
 
 - Render runs the app as a web service from `render.yaml` (New, then Blueprint, then this repo).
-- In the Render dashboard, set `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `DATABASE_URL` (Neon Postgres). Never put them in the repo or in a `VITE_` variable.
+- In the Render dashboard, set `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `DATABASE_URL` (Neon Postgres). Optional: `ALERT_WEBHOOK_URL` (a Discord webhook the SLO alert posts to) and `MODEL_SPEND_CAP_USD` (the cap the dashboard shows, default 5). Never put them in the repo or in a `VITE_` variable.
 - The health check is `/health`.
 - The `Ping deployment` workflow calls `$DEPLOY_URL/health` every 10 minutes so the free instance does not sleep. Set the repository variable `DEPLOY_URL` to the Render URL.

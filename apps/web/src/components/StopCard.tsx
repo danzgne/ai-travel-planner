@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { formatVnd } from "../labels.ts";
-import type { Menu } from "../planUtil.ts";
+import { allowDrop, dateLabel, startDrag, type Menu } from "../planUtil.ts";
 import type { Item, Stop, Violation } from "../types.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
 import { StopViolations } from "./Violations.tsx";
@@ -39,6 +39,15 @@ interface Props {
   readOnly?: boolean;
   onChange?: (s: Stop) => void;
   onRemove?: () => void;
+  move?: {
+    index: number;
+    dates: string[];
+    onUp?: () => void;
+    onDown?: () => void;
+    onDate: (date: string) => void;
+    onDrop: (e: DragEvent) => void;
+  };
+  children?: ReactNode;
 }
 
 const priceText = (vnd: number) => (vnd === 0 ? "Miễn phí" : formatVnd(vnd));
@@ -54,6 +63,8 @@ export function StopCard({
   readOnly,
   onChange,
   onRemove,
+  move,
+  children,
 }: Props) {
   const askConfirm = useConfirm();
   const set = (patch: Partial<Stop>) => onChange?.({ ...stop, ...patch });
@@ -85,9 +96,26 @@ export function StopCard({
   };
 
   return (
-    <li id={id} className="stop-card" data-bad={violations.length > 0 || undefined}>
+    <li
+      id={id}
+      className="stop-card"
+      data-bad={violations.length > 0 || undefined}
+      onDragOver={move && allowDrop}
+      onDrop={move?.onDrop}
+    >
       <div className="stop-head">
         <h3>
+          {move && (
+            <span
+              className="drag-handle"
+              draggable
+              title="Kéo để đổi chỗ"
+              aria-hidden="true"
+              onDragStart={(e) => startDrag(e, { stop: move.index })}
+            >
+              ⠿
+            </span>
+          )}
           <span className="stop-n">{number}</span> {name}
         </h3>
         {readOnly ? (
@@ -190,7 +218,30 @@ export function StopCard({
           + Thêm món
         </button>
       )}
+      {move && (
+        <div className="stop-moves">
+          <button type="button" className="btn-link" disabled={!move.onUp} onClick={move.onUp}>
+            ↑ Lên
+          </button>
+          <button type="button" className="btn-link" disabled={!move.onDown} onClick={move.onDown}>
+            ↓ Xuống
+          </button>
+          {move.dates.length > 1 && (
+            <label>
+              <span className="visually-hidden">Chuyển sang ngày</span>
+              <select value={stop.date} onChange={(e) => move.onDate(e.target.value)}>
+                {move.dates.map((d) => (
+                  <option key={d} value={d}>
+                    {dateLabel(d)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <StopViolations list={violations} />
+      {children}
     </li>
   );
 }

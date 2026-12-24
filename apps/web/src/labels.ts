@@ -52,6 +52,13 @@ export const KIND_LABELS: Record<string, string> = {
   service: "Dịch vụ",
 };
 
+export const REPORT_LABELS: Record<string, string> = {
+  closed: "Đóng cửa",
+  "wrong-price": "Sai giá",
+  "too-far": "Quá xa",
+  "not-a-fit": "Không hợp",
+};
+
 // The 17 interest words the places data carries.
 export const INTEREST_LABELS: Record<string, string> = {
   architecture: "Kiến trúc",

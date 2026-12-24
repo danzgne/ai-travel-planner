@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createMemoryExtra } from "./extra-memory.ts";
 import { CLAIM_TTL_MS, SAVE_LOCK_TTL_MS } from "./types.ts";
 import type {
   Member,
@@ -50,6 +51,10 @@ export function createMemoryStore(): Store {
   const byEmail = (email: string) => [...users.values()].find((u) => u.email === email);
 
   return {
+    ...createMemoryExtra({
+      users: () => [...users.values()],
+      planAuthor: (planId) => plans.get(planId)?.authorId,
+    }),
     createUser(input) {
       if (byEmail(input.email)) return Promise.resolve(undefined);
       const user: UserWithHash = { id: randomUUID(), interests: [], ...input };
@@ -141,8 +146,8 @@ export function createMemoryStore(): Store {
       );
       return Promise.resolve(saved);
     },
-    createRun(tripId, log) {
-      const run = { id: randomUUID(), tripId, log: structuredClone(log) };
+    createRun(tripId, log, id = randomUUID()) {
+      const run = { id, tripId, log: structuredClone(log) };
       runs.set(run.id, run);
       return Promise.resolve(structuredClone(run));
     },
@@ -199,6 +204,8 @@ export function createMemoryStore(): Store {
         revision: 1,
         savedRevision: null,
         savedAt: null,
+        coEditing: false,
+        editedBy: null,
       };
       plans.set(plan.id, plan);
       return Promise.resolve(structuredClone(plan));
@@ -206,13 +213,23 @@ export function createMemoryStore(): Store {
     plan(id) {
       return Promise.resolve(structuredClone(plans.get(id)));
     },
-    updatePlanStops(id, revision, stops) {
+    updatePlanStops(id, revision, stops, editedBy) {
       const plan = plans.get(id);
       if (!plan) return Promise.resolve(undefined);
       if (plan.revision !== revision) return Promise.resolve({ currentRevision: plan.revision });
-      const next = { ...plan, revision: revision + 1, stops: structuredClone(stops) };
+      const next = {
+        ...plan,
+        revision: revision + 1,
+        stops: structuredClone(stops),
+        editedBy: editedBy ?? null,
+      };
       plans.set(id, next);
       return Promise.resolve(structuredClone(next));
+    },
+    setCoEditing(id, enabled) {
+      const plan = plans.get(id);
+      if (plan) plans.set(id, { ...plan, coEditing: enabled });
+      return Promise.resolve(structuredClone(plans.get(id)));
     },
     beginSave(id, now) {
       // Synchronous check and set: the memory twin of the one UPDATE ... WHERE of the pg store.

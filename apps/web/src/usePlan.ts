@@ -45,7 +45,7 @@ export function usePlan(planId: string) {
           : [],
     [group, plan],
   );
-  return { plan, setPlan, trip, members, error, reload };
+  return { plan, setPlan, trip, members, error };
 }
 
 // Menus (names, unit prices) of the places a plan uses: one request per distinct place, ever.
