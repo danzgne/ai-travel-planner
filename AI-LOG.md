@@ -6,7 +6,8 @@ One entry per task where an assistant did part of the work, written as we go.
 
 - Anthropic `claude-haiku-5-5`, called only from the backend. The key has a $5 per month spend limit (README, "Model and secrets").
 - What leaves our system: places, menu items, travel times, weather and members' interests. Never names or email addresses.
-- Cost of one plan (measured 2026-12-15, `runs/dev/usage.json`): 23,436 input and 25,848 output tokens for 12 plans. 23,436 × $0.10/1M = $0.00234; 25,848 × $0.50/1M = $0.01292; total $0.01527, about $0.0013 a plan.
+- Cost of one plan in production, read from the dashboard (`/ops`) on 2026-12-24: **$0.0010**, 12 plans for $0.0122. Over our ten requests it went from $0.0004 to $0.0015.
+- Cost of one plan on the dev set (measured 2026-12-15, `runs/dev/usage.json`): 23,436 input and 25,848 output tokens for 12 plans. 23,436 × $0.10/1M = $0.00234; 25,848 × $0.50/1M = $0.01292; total $0.01527, about $0.0013 a plan.
 
 ## 2026-11-25: plan PA#2 from the rubric and the brief
 
@@ -404,3 +405,12 @@ Kept: every time in the timeline was read from GitHub (runs, deployments, pull r
 Changed: **the assistant's first timeline was wrong.** It started at the first red run on `main` on 14 December at 21:11. Listing every CI run of that period, pull requests included, showed the same mechanism in another endpoint at 17:56, fixed there and not looked for in Save. That became part of the root cause. The first check of the way back was wrong as well: it ran the old release's tests, but on their own old schema, so it proved nothing. It was run again with the new schema.
 Rejected: claiming that nobody on the deployment met the race. There was no request log at that time, so the post-mortem says we cannot know.
 By hand: approved the push and the draft pull request.
+
+## 2026-12-24: PA#5 the alert drill and the ten requests in both modes
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: guide us through the drill and the 20 plans on the deployment, then read the log lines and work out the result.
+Kept: every time in `docs/manual-vs-agent.md` was computed by a script from the raw lines, and equals the time on our page of planning sessions. The four ratios above 0.5 and the schedules that needed corrections are reported as they are.
+Changed: **the assistant left out something the person remembered, and the log showed the person was right.** The person said they had taken two places out of the proposal of `r05`. The assistant did not record it, because one of the two is over the group's cap and should not have been proposed. The line `run.confirmed` of that trip has `removed: 2`. The number is now in the table; which two places is not in the log.
+Rejected: repairing the maps, which stay blank on a network that cannot reach OpenStreetMap, in the middle of the 20 plans. A deploy then would have split them over two versions.
+By hand: Nguyễn Hoàng Đăng made all 20 plans and gave the reasons for the corrections. A teammate changed the model name on Render for the drill and put it back.

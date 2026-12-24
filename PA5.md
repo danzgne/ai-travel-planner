@@ -2,10 +2,10 @@
 
 Team: Nguyễn Hoàng Đăng (`23127166`), Tô Minh Thắng (`23127260`), Lê Minh Đức (`23127351`).
 
-- **Site:** <https://ai-travel-planner-3655.onrender.com> (HTTPS, Render free instance and Neon Postgres). A sleeping instance can take up to a minute to answer the first request.
+- **Site:** <https://ai-travel-planner-3655.onrender.com> (HTTPS, Render free instance and Neon Postgres). An uptime monitor calls `/health` every 5 minutes to keep the free instance awake; if it does sleep, the first request can take up to a minute.
 - **Version:** <https://ai-travel-planner-3655.onrender.com/version> answers `{ commit, startedAt }`, and the footer of every page shows the same commit. Compare it with `git rev-parse pa5^{commit}`.
 - **Accounts for each role:** in `ACCESS.md`, in the zip and not in the repository.
-- **Walkthrough recording:** TODO: link
+- **Walkthrough recording:** in this [Google Drive folder](https://drive.google.com/drive/folders/1Gydx--StD97QoRKHi5248AV3O4RFhzGO?usp=sharing), made after the tag `pa5`
 - **Agent against manual mode:** [`docs/manual-vs-agent.md`](docs/manual-vs-agent.md)
 - **Post-mortem:** [`docs/postmortem/2026-12-14-save-lock-after-answer.md`](docs/postmortem/2026-12-14-save-lock-after-answer.md)
 
@@ -57,8 +57,8 @@ No line holds a key, a name, an email or a prompt; tests check it (`apps/api/tes
 
 The alert watches the last hour, so it fires while people are still affected: when fewer than 90% of that hour's runs were good, it posts once to the team's Discord channel, and once more when the share is back. It is checked after every run and every 5 minutes. Its history is at `/ops?tab=alerts` and in the logs (`alert.fired`, `alert.resolved`).
 
-It has fired: TODO: time, alert id, the runs behind it, and that it was a drill if it was one.
+It has fired, in a drill we ran on purpose: on 24 December 2026 we set `ANTHROPIC_MODEL` to a model that does not exist and asked for one plan. The run failed and the alert fired at 14:48:40 (+07), 07:48:40 UTC: 0 of 1 runs in the last hour were good. The message reached Discord in the same minute. The alert id is `49763388-5009-46df-a061-30d0b825149e`; search it under `/ops?tab=logs`. We put the right model back, and the alert resolved by itself at 15:52:01 (+07), 08:52:01 UTC, once the failed run was more than an hour old: 5 of 5 runs were good. At 17:45 that day the objective was met, with 12 of 13 runs good (92.3%); the bad one is the drill.
 
 ## 5. The model
 
-Production runs Anthropic `claude-haiku-5-5`, called only from the backend. One plan costs TODO: read from the dashboard after the ten requests. The month's spend is on the dashboard; the hard stop is the spend limit on the model account.
+Production runs Anthropic `claude-haiku-5-5`, called only from the backend. One plan costs about **$0.0010**, read from the dashboard on 24 December 2026 after the ten requests of the comparison: 12 plans for $0.0122, one model call each. The cheapest of the ten cost $0.0004 and the dearest $0.0015. The month's spend is on the dashboard; the hard stop is the spend limit on the model account.

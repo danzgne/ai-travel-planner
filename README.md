@@ -107,4 +107,4 @@ The author of a trip reads `GET /v2/runs/{runId}`, or follows the run-log link o
 - Render runs the app as a web service from `render.yaml` (New, then Blueprint, then this repo).
 - In the Render dashboard, set `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `DATABASE_URL` (Neon Postgres). Optional: `ALERT_WEBHOOK_URL` (a Discord webhook the SLO alert posts to) and `MODEL_SPEND_CAP_USD` (the cap the dashboard shows, default 5). Never put them in the repo or in a `VITE_` variable.
 - The health check is `/health`.
-- The `Ping deployment` workflow calls `$DEPLOY_URL/health` every 10 minutes so the free instance does not sleep. Set the repository variable `DEPLOY_URL` to the Render URL.
+- The `Ping deployment` workflow calls `$DEPLOY_URL/health`. It is scheduled every 10 minutes, but GitHub runs it only every few hours (25 runs from 19 to 24 December 2026), so it does not keep the free instance awake. An uptime monitor outside the repository does: it calls `/health` every 5 minutes. Set the repository variable `DEPLOY_URL` to the Render URL.
