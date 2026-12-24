@@ -377,3 +377,30 @@ Kept: 11 reproducible attacks across all 7 categories in `docs/red-team/23127059
 Changed: omitted the target's plaintext public test passphrases from curl snippets in the red-team report (using `$AN_PASS` / `$BINH_PASS` pointing to the target's `PA3.md`) so `gitleaks` would not flag them as secrets, and excluded `.env` and `node_modules` when building the submission zip from a clean `pa4` checkout.
 Rejected: exhausting the target's 20-plans/day quota (`PLAN_DAILY_LIMIT`) on their live deployment, which would violate the rules of engagement by spending their OpenRouter credits unnecessarily; inspected `InMemoryDailyPlanLimiter` in source code and tested zero-LLM-cost idempotency/re-confirm limits live instead.
 By hand: supplied the target repository URL, prepared `marking.env` outside the repository and zip, and submitted on Classroom.
+
+## 2026-12-24: PA#5 logs, traces, metrics and the alert
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: read the PA#5 rubric, then build the logs and traces first and the rest of the scope after, with contracts and tests.
+Kept: one log line format for everything, stored in one table, and the trace, the dashboard, the planning times and the alert history all computed from those lines, with no hosted tool and no new dependency. The run id is made before the agent starts, so a run that fails is found by its id too. Only an admin or an observer reads them, and tests look for a name, an email and a prompt in the lines.
+Changed: the first version wrote its error lines only to the new log, and an older test that expects one `console.error` for a crashed request failed. The logger now prints its error lines as well.
+Rejected: editing that older test to accept the new behaviour.
+By hand: chose the order of work and allowed the contract changes and the new tests.
+
+## 2026-12-24: PA#5 the rest of the scope
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: manual mode, group editing, reports, want-to-go, check-ins and reviews, posts with approval, companions, and public holidays.
+Kept: manual mode saves through the same endpoint and validator as the agent. For group editing, an edit names the version it was made on, and of two edits of one version the second is refused and shown beside the first, so the person chooses. A companion score sends two lists of interests to the model under aliases, and nothing else.
+Changed: **the assistant got the conflict check wrong, and only the browser showed it.** After a Save, the page compared its stops with the server's as plain JSON. The answer to a Save carries `unitPriceVnd` on each item and a later read does not, so an unchanged plan looked edited and the page announced a conflict with nobody. All tests and the type check were green; it was seen while two accounts edited one plan in the browser. The page now compares only the fields a person can change. Manual mode also put the first stop at the exact start of the trip, which always broke the travel-time rule; it now starts 30 minutes later.
+Rejected: letting the page pick a version by itself when two edits meet. It keeps the refused edit, shows the difference and waits for the person.
+By hand: nothing.
+
+## 2026-12-24: PA#5 post-mortem, PA5.md and the plan for the ten requests
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: write the post-mortem of the save lock race from real evidence, `PA5.md`, and the method for comparing the two modes.
+Kept: every time in the timeline was read from GitHub (runs, deployments, pull requests) or git. The regression test was run again on the commit before the fix and failed with the same 409. The ten requests were tried first with a fake model, to be sure each one has a plan with no violation.
+Changed: **the assistant's first timeline was wrong.** It started at the first red run on `main` on 14 December at 21:11. Listing every CI run of that period, pull requests included, showed the same mechanism in another endpoint at 17:56, fixed there and not looked for in Save. That became part of the root cause. The first check of the way back was wrong as well: it ran the old release's tests, but on their own old schema, so it proved nothing. It was run again with the new schema.
+Rejected: claiming that nobody on the deployment met the race. There was no request log at that time, so the post-mortem says we cannot know.
+By hand: approved the push and the draft pull request.

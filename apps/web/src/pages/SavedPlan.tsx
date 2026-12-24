@@ -1,3 +1,4 @@
+import { ReportStop } from "../components/ReportStop.tsx";
 import { SpendingPanel } from "../components/SpendingPanel.tsx";
 import { StopCard } from "../components/StopCard.tsx";
 import { dateLabel, groupByDay } from "../planUtil.ts";
@@ -38,7 +39,9 @@ export function SavedPlan({ plan, members, byId, grouped }: Props) {
                 menu={menus.get(stop.place)}
                 members={members}
                 violations={[]}
-              />
+              >
+                <ReportStop planId={plan.id} stop={stop} />
+              </StopCard>
             ))}
           </ol>
         </div>

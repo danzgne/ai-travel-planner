@@ -12,11 +12,12 @@ import { PlanEditor } from "./PlanEditor.tsx";
 import { SavedPlan } from "./SavedPlan.tsx";
 import { NotFound } from "./NotFound.tsx";
 
-// /plans/:id: the author edits, any other member reads the saved version.
+// /plans/:id: the author edits, and so does the group once the author lets it; anyone else reads the
+// saved version.
 export function PlanRoute() {
   const { planId = "" } = useParams();
   const user = useUser();
-  const { plan, setPlan, trip, members, error, reload } = usePlan(planId);
+  const { plan, setPlan, trip, members, error } = usePlan(planId);
   const { places, byId } = usePlaces();
 
   // Remember the page for "Gần đây" on /trips/new, once the plan and trip have loaded.
@@ -46,16 +47,19 @@ export function PlanRoute() {
   if (!plan || !trip) return <Loading label="Đang tải lịch trình…" />;
 
   const isAuthor = user?.id === plan.authorId;
+  const canEdit = isAuthor || plan.coEditing === true;
   return (
     <section>
-      {isAuthor && <title>Chỉnh lịch trình · AI Travel Planner</title>}
+      {canEdit && <title>Chỉnh lịch trình · AI Travel Planner</title>}
       {isAuthor && <Stepper step={3} />}
       {trip.groupId && (
         <Link to={`/groups/${trip.groupId}`} className="back">
           ← Về nhóm
         </Link>
       )}
-      <h1>{isAuthor ? "Chỉnh lịch trình" : "Lịch trình đã lưu"}</h1>
+      <h1>
+        {isAuthor ? "Chỉnh lịch trình" : canEdit ? "Cùng sửa lịch trình" : "Lịch trình đã lưu"}
+      </h1>
       <p className="muted small">
         {trip.dates.map(dateLabel).join(" · ")} · {trip.hours.from}–{trip.hours.to} · Xuất phát từ{" "}
         {placeName(byId, trip.startingPoint)}
@@ -66,7 +70,7 @@ export function PlanRoute() {
           </>
         )}
       </p>
-      {isAuthor ? (
+      {canEdit ? (
         // key: another plan never inherits this one's unsaved stops
         <PlanEditor
           key={plan.id}
@@ -76,7 +80,8 @@ export function PlanRoute() {
           places={places}
           byId={byId}
           onPlan={setPlan}
-          reload={reload}
+          isAuthor={isAuthor}
+          userId={user?.id}
         />
       ) : (
         <SavedPlan plan={plan} members={members} byId={byId} grouped={trip.groupId !== null} />

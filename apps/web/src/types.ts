@@ -39,6 +39,8 @@ export interface Plan {
   warning: AgentWarning | null;
   runId: string | null;
   spending: Spending;
+  coEditing?: true;
+  editedBy?: string | null;
 }
 export interface Trip {
   id: string;
@@ -80,4 +82,64 @@ export interface RunLog {
   rounds: { violations: Violation[] }[];
   prompts: string[];
   usage: { inputTokens: number; outputTokens: number };
+  reports: StopReport[];
+}
+export interface StopReport {
+  id: string;
+  planId: string;
+  runId: string | null;
+  placeId: string;
+  date: string;
+  kind: string;
+  note: string;
+  createdAt: string;
+  mine: boolean;
+}
+export interface MyPlaces {
+  wantToGo: string[];
+  visits: { placeId: string; count: number; lastAt: string }[];
+}
+export interface Reviews {
+  count: number;
+  average: number | null;
+  reviews: {
+    userId: string;
+    displayName: string;
+    stars: number;
+    text: string;
+    createdAt: string;
+  }[];
+}
+export interface Post {
+  id: string;
+  authorName: string;
+  kind: "moment" | "promotional";
+  text: string;
+  placeId: string | null;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  likes: number;
+  liked: boolean;
+  comments: number;
+  mine: boolean;
+}
+export interface PostComment {
+  id: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+}
+export interface OwnCompanion {
+  optedIn: boolean;
+  about: string;
+  blocked: { userId: string; displayName: string }[];
+}
+export interface Companion {
+  userId: string;
+  displayName: string;
+  about: string;
+  interests: string[];
+  score: number;
+  reason: string;
+  source: "ai" | "overlap";
 }

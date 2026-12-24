@@ -16,5 +16,6 @@ export function planView(plan: StoredPlan, violations: Violation[], spending: Sp
     warning: plan.warning,
     runId: plan.runId,
     spending,
+    ...(plan.coEditing && { coEditing: true, editedBy: plan.editedBy }),
   };
 }

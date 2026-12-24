@@ -20,15 +20,18 @@ A detailed contract wins over this file. A change to a shared shape below is a c
 
 The members of a trip are its author for an individual trip, or every member of its group for a group trip.
 
-| Resource                  | Who can see it                                                     |
-| ------------------------- | ------------------------------------------------------------------ |
-| Place, place search       | anyone, no token needed                                            |
-| Profile                   | its user only                                                      |
-| Group                     | its members                                                        |
-| Trip                      | its author; the other members once one of its plans has been saved |
-| Proposal, run log         | the author of the trip only, always                                |
-| Plan, current revision    | its author only                                                    |
-| Plan, last saved revision | every member of the trip, after the first save                     |
+| Resource                  | Who can see it                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| Place, place search       | anyone, no token needed                                                                           |
+| Profile                   | its user only                                                                                     |
+| Group                     | its members                                                                                       |
+| Trip                      | its author; the other members once one of its plans has been saved                                |
+| Proposal                  | the author of the trip only, always                                                               |
+| Run log                   | the author of the trip; `admin` and `observer` accounts                                           |
+| Plan, current revision    | its author; every member of the trip while editing together is on (`manual-and-group-editing.md`) |
+| Plan, last saved revision | every member of the trip, after the first save                                                    |
+
+An account has one role: `member` (every sign-up), `business`, `admin` or `observer`. Roles are given on the server, never through the API.
 
 A caller who cannot see a resource gets `404 not-found`, exactly as if it did not exist. Nothing reaches the group without the author's Save.
 
@@ -101,27 +104,39 @@ Every member takes at least one item at every stop, even a 0 VND entry, or the v
 
 ## 4. Endpoints
 
-| Endpoint                                                   | Track | Caller                    | Success                    | Other statuses                                                               |
-| ---------------------------------------------------------- | ----- | ------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `POST /v2/auth/sign-up`                                    | C     | anyone                    | `201` `{ token, user }`    | `400 validation`, `409 email-taken`                                          |
-| `POST /v2/auth/sign-in`                                    | C     | anyone                    | `200` `{ token, user }`    | `400 validation`, `401 bad-credentials`                                      |
-| `POST /v2/auth/sign-out`                                   | C     | signed in                 | `204`                      | `401`                                                                        |
-| `GET`, `PUT /v2/me/profile`                                | C     | signed in                 | `200` profile, interests   | `400 validation`, `401`                                                      |
-| `GET /v2/places?type&district&setting&day&time&priceLevel` | A     | anyone                    | `200` `{ places }`         | `400 validation`                                                             |
-| `GET /v2/places/{placeId}`                                 | A     | anyone                    | `200` place with menu      | `404`                                                                        |
-| `POST /v2/groups`, `GET /v2/groups`                        | C     | signed in                 | `201` group, `200` list    | `400`, `401`                                                                 |
-| `GET`, `PATCH /v2/groups/{groupId}`                        | C     | member; PATCH: its owner  | `200` group                | `401`, `403 not-group-owner`, `404`                                          |
-| `POST /v2/groups/{groupId}/invites`                        | C     | member                    | `201` `{ url, expiresAt }` | `401`, `404`                                                                 |
-| `POST /v2/invites/{token}/accept`                          | C     | signed in                 | `200` group                | `401`, `404` (unknown or expired link)                                       |
-| `PUT /v2/groups/{groupId}/members/{userId}/spending-cap`   | C     | that member only          | `200` group budget         | see `put-group-member-spending-cap.md`                                       |
-| `POST /v2/trips`, `GET /v2/trips/{tripId}`                 | C     | signed in; GET: section 2 | `201`, `200` trip          | `400`, `401`, `404`                                                          |
-| `POST /v2/trips/{tripId}/proposals`                        | C, B  | trip author               | `201` proposal             | `401`, `404`, `429 rate-limited`, `503 agent-unavailable`                    |
-| `POST /v2/proposals/{proposalId}/confirm`                  | C, B  | trip author               | `201` draft Plan           | `400`, `401`, `404`, `409 already-confirmed`, `422 pin-unschedulable`, `503` |
-| `GET /v2/plans/{planId}`                                   | C     | section 2                 | `200` Plan                 | `401`, `404`                                                                 |
-| `PUT /v2/plans/{planId}`                                   | C     | plan author               | `200` Plan, next revision  | `400`, `401`, `403 not-plan-author`, `404`, `409 revision-conflict`          |
-| `POST /v2/plans/{planId}/save`                             | C, A  | plan author               | `200` saved Plan           | see `post-plans-save.md`                                                     |
-| `GET /v2/groups/{groupId}/plans`                           | C     | member                    | `200` saved plans only     | `401`, `404`                                                                 |
-| `GET /v2/runs/{runId}`                                     | B, C  | trip author               | `200` run log              | `401`, `404`                                                                 |
+| Endpoint                                                   | Track | Caller                                                | Success                    | Other statuses                                                               |
+| ---------------------------------------------------------- | ----- | ----------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `POST /v2/auth/sign-up`                                    | C     | anyone                                                | `201` `{ token, user }`    | `400 validation`, `409 email-taken`                                          |
+| `POST /v2/auth/sign-in`                                    | C     | anyone                                                | `200` `{ token, user }`    | `400 validation`, `401 bad-credentials`                                      |
+| `POST /v2/auth/sign-out`                                   | C     | signed in                                             | `204`                      | `401`                                                                        |
+| `GET`, `PUT /v2/me/profile`                                | C     | signed in                                             | `200` profile, interests   | `400 validation`, `401`                                                      |
+| `GET /v2/places?type&district&setting&day&time&priceLevel` | A     | anyone                                                | `200` `{ places }`         | `400 validation`                                                             |
+| `GET /v2/places/{placeId}`                                 | A     | anyone                                                | `200` place with menu      | `404`                                                                        |
+| `POST /v2/groups`, `GET /v2/groups`                        | C     | signed in                                             | `201` group, `200` list    | `400`, `401`                                                                 |
+| `GET`, `PATCH /v2/groups/{groupId}`                        | C     | member; PATCH: its owner                              | `200` group                | `401`, `403 not-group-owner`, `404`                                          |
+| `POST /v2/groups/{groupId}/invites`                        | C     | member                                                | `201` `{ url, expiresAt }` | `401`, `404`                                                                 |
+| `POST /v2/invites/{token}/accept`                          | C     | signed in                                             | `200` group                | `401`, `404` (unknown or expired link)                                       |
+| `PUT /v2/groups/{groupId}/members/{userId}/spending-cap`   | C     | that member only                                      | `200` group budget         | see `put-group-member-spending-cap.md`                                       |
+| `POST /v2/trips`, `GET /v2/trips/{tripId}`                 | C     | signed in; GET: section 2                             | `201`, `200` trip          | `400`, `401`, `404`                                                          |
+| `POST /v2/trips/{tripId}/proposals`                        | C, B  | trip author                                           | `201` proposal             | `401`, `404`, `429 rate-limited`, `503 agent-unavailable`                    |
+| `POST /v2/proposals/{proposalId}/confirm`                  | C, B  | trip author                                           | `201` draft Plan           | `400`, `401`, `404`, `409 already-confirmed`, `422 pin-unschedulable`, `503` |
+| `GET /v2/plans/{planId}`                                   | C     | section 2                                             | `200` Plan                 | `401`, `404`                                                                 |
+| `PUT /v2/plans/{planId}`                                   | C     | plan author, or a member while editing together is on | `200` Plan, next revision  | `400`, `401`, `403 not-plan-author`, `404`, `409 revision-conflict`          |
+| `POST /v2/plans/{planId}/save`                             | C, A  | plan author                                           | `200` saved Plan           | see `post-plans-save.md`                                                     |
+| `GET /v2/groups/{groupId}/plans`                           | C     | member                                                | `200` saved plans only     | `401`, `404`                                                                 |
+| `GET /v2/runs/{runId}`                                     | B, C  | trip author, admin, observer                          | `200` run log              | `401`, `404`                                                                 |
+
+Added for PA#5, each in its own file:
+
+| Endpoints                                                                                    | File                          |
+| -------------------------------------------------------------------------------------------- | ----------------------------- |
+| `GET /version`, `GET /v2/me`, `GET /v2/obs/...`                                              | `observability.md`            |
+| `POST /v2/trips/{tripId}/manual-plan`, `PUT /v2/plans/{planId}/co-editing`                   | `manual-and-group-editing.md` |
+| `POST /v2/plans/{planId}/reports`, `GET /v2/reports`                                         | `reports.md`                  |
+| `/v2/me/places`, `/v2/me/want-to-go/...`, `/v2/places/{placeId}/check-ins`, `.../review(s)`  | `visits-and-reviews.md`       |
+| `/v2/posts/...`, `/v2/admin/posts/...`                                                       | `posts.md`                    |
+| `/v2/me/companion`, `/v2/companions/...`, `/v2/me/blocks/...`, `/v2/admin/companion-reports` | `companions.md`               |
+| `GET /v2/holidays`: anyone, `200` `{ "holidays": [{ "date", "name" }] }`                     | here                          |
 
 `day` in the place search is `mon` to `sun` and `time` is `HH:MM`; together they keep the places open at that moment, over every period of that day and the late hours of the day before.
 
@@ -132,7 +147,8 @@ Track C owns the HTTP side; track B owns `apps/api/src/agent` and hands C an `Ag
 - **Proposal** (confirmation 1): 8 to 12 places, each `{ "place", "score" (0 to 10), "reason" (one sentence from the data), "slot" ("morning", "midday", "afternoon" or "evening") }`, plus `warning` and `runId`.
 - **Confirm**: `{ "pinned": ["p001"], "removed": ["p007"] }`, both lists of places from the proposal, never overlapping. Every pinned place is in the draft; no removed place is. If a pinned place cannot be scheduled, `422 pin-unschedulable` names it and the proposal stays open.
 - **Limits**: at most 12 tool calls, 2 repair rounds and 90 seconds of agent work per trip, counted across the proposal and the draft. At a limit the agent stops and returns its draft with the fewest violations, and `warning` is `{ "code": "tool-limit" | "repair-limit" | "time-limit", "detail" }`, shown in red. A draft with a warning still goes through the author's Save and the validator.
-- **Run log** (author only): the tool calls in order with their arguments as the model sent them, the repair rounds, the violations of each round, the prompts and the token usage. Prompts hold places and interests only, never a name or an email.
+- **Public holidays**: `get_weather` adds `holiday`, the name, on a public holiday of Vietnam in 2027, and the agent asks for such a date even beyond the forecast. The names go to the model, and places whose checked note says their hours may change on a holiday are ranked last. The validator still checks the weekly hours: the data has no holiday hours.
+- **Run log** (the author, `admin` and `observer`): the tool calls in order with their arguments as the model sent them, the repair rounds, the violations of each round, the prompts and the token usage. Prompts hold places and interests only, never a name or an email.
 
 ## 6. Problem types
 
@@ -147,6 +163,10 @@ The slugs of PA#2 stay with the same status and meaning: `invalid-json` 400, `va
 | `already-confirmed` | 409    | Proposal already confirmed | a second confirm of the same proposal                               |
 | `pin-unschedulable` | 422    | Pinned place cannot fit    | a pinned place cannot be scheduled on any trip date; lists `places` |
 | `rate-limited`      | 429    | Too many agent runs        | the caller started too many agent runs; carries `Retry-After`       |
+| `not-allowed`       | 403    | Not allowed for this role  | the account's role cannot do this                                   |
+| `check-in-required` | 403    | Check in first             | a review by someone who has not checked in at the place             |
+| `not-opted-in`      | 403    | Not opted in               | the companion list, before opting in                                |
+| `not-shared`        | 409    | Plan not shared yet        | editing together on a plan the group has not been given             |
 | `agent-unavailable` | 503    | Planner unavailable        | the model API cannot be reached; carries `Retry-After`              |
 
 `detail` never holds a stack trace, an SQL message, a file path, a token, a key, or a person's name or email.

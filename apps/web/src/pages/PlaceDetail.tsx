@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { api, messageOf, problemSlug } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { ErrorState, Loading } from "../components/States.tsx";
+import { PlaceVisits } from "../components/PlaceVisits.tsx";
 import { imageSrc } from "../images.ts";
 import { DAYS, DAY_LABELS, KIND_LABELS, categoryGroup, formatVnd, hcmNow } from "../labels.ts";
 import { isOpenAt, type Hours } from "../places.ts";
@@ -241,6 +242,8 @@ function PlaceView({ place: p, backTo }: ViewProps) {
               </div>
             </section>
           )}
+
+          <PlaceVisits placeId={p.id} />
         </div>
 
         <aside className="place-aside">

@@ -8,14 +8,14 @@ A trip is what a traveller or a group wants to do: dates, hours, a starting poin
 
 All need `Authorization: Bearer <token>`; without a valid one the answer is `401 unauthenticated` with `WWW-Authenticate: Bearer`. A caller who may not see a resource, a resource that does not exist, and an id that is not a lower-case UUID all give the same `404 not-found`. Checks run in this order: token, resource (`404`), body (`400`), then the rest.
 
-| Endpoint                                  | Caller                | Success        | Other statuses                                      |
-| ----------------------------------------- | --------------------- | -------------- | --------------------------------------------------- |
-| `POST /v2/trips`                          | anyone signed in      | `201` Trip     | `400 validation`, `400 invalid-json`, `404` (group) |
-| `GET /v2/trips/{tripId}`                  | `README.md` section 2 | `200` Trip     | `404`                                               |
-| `POST /v2/trips/{tripId}/proposals`       | the trip's author     | `201` Proposal | `404`, `429 rate-limited`, `503 agent-unavailable`  |
-| `GET /v2/proposals/{proposalId}`          | the trip's author     | `200` Proposal | `404`                                               |
-| `POST /v2/proposals/{proposalId}/confirm` | the trip's author     | `201` Plan     | `400`, `404`, `409`, `422`, `429`, `503`            |
-| `GET /v2/runs/{runId}`                    | the trip's author     | `200` Run      | `404`                                               |
+| Endpoint                                  | Caller                             | Success        | Other statuses                                      |
+| ----------------------------------------- | ---------------------------------- | -------------- | --------------------------------------------------- |
+| `POST /v2/trips`                          | anyone signed in                   | `201` Trip     | `400 validation`, `400 invalid-json`, `404` (group) |
+| `GET /v2/trips/{tripId}`                  | `README.md` section 2              | `200` Trip     | `404`                                               |
+| `POST /v2/trips/{tripId}/proposals`       | the trip's author                  | `201` Proposal | `404`, `429 rate-limited`, `503 agent-unavailable`  |
+| `GET /v2/proposals/{proposalId}`          | the trip's author                  | `200` Proposal | `404`                                               |
+| `POST /v2/proposals/{proposalId}/confirm` | the trip's author                  | `201` Plan     | `400`, `404`, `409`, `422`, `429`, `503`            |
+| `GET /v2/runs/{runId}`                    | the trip's author, admin, observer | `200` Run      | `404`                                               |
 
 `GET /v2/proposals/{proposalId}` is added to `README.md` section 4 so that the wizard survives a reload. A proposal and a run are never visible to anyone but the author, whatever happens to the trip.
 
@@ -106,11 +106,12 @@ A group trip does not copy the group: each run reads the group's total and every
   "seconds": 12.3,
   "rounds": [],
   "prompts": [],
-  "usage": { "inputTokens": 0, "outputTokens": 0 }
+  "usage": { "inputTokens": 0, "outputTokens": 0 },
+  "reports": []
 }
 ```
 
-The fields after `tripId` are the run log of `README.md` section 5. Prompts hold places and interests only. Only the trip's author sees it; anyone else, `404`.
+`reports` holds the reports about stops of this run's plan (`reports.md`). The other fields after `tripId` are the run log of `README.md` section 5. Prompts hold places and interests only. The trip's author sees it, and so do `admin` and `observer` accounts, who answer for the reports; anyone else, `404`.
 
 ## 7. Changes
 

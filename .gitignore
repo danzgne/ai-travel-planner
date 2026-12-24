@@ -8,3 +8,6 @@ coverage/
 !.env.example
 
 .claude/settings.local.json
+
+# marking accounts and their passwords
+ACCESS.md

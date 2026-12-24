@@ -19,6 +19,8 @@ export type TripRequest = {
   members: { id: string; capVnd: number | null }[];
   budget: { kind: "individual"; amountVnd: number } | { kind: "group"; totalVnd: number };
   interests: Readonly<Record<string, readonly string[]>>;
+  /** Places each member has checked in to; absent when nobody has. */
+  visited?: Readonly<Record<string, readonly string[]>>;
 };
 
 export type ViolationCode =
@@ -95,7 +97,18 @@ export type Draft = {
 export type ScheduleResult =
   { ok: true; draft: Draft } | { ok: false; unschedulablePins: string[] };
 
+/** Told of every step of a run as it happens. `data` holds codes and numbers, never a prompt. */
+export type RunObserver = (
+  event: "tool.call" | "model.call" | "repair.round" | "plan.checked",
+  data: Record<string, unknown>,
+) => void;
+
 export type Agent = {
-  propose(trip: TripRequest): Promise<Proposal>;
-  schedule(trip: TripRequest, proposal: Proposal, choice: Choice): Promise<ScheduleResult>;
+  propose(trip: TripRequest, observe?: RunObserver): Promise<Proposal>;
+  schedule(
+    trip: TripRequest,
+    proposal: Proposal,
+    choice: Choice,
+    observe?: RunObserver,
+  ): Promise<ScheduleResult>;
 };

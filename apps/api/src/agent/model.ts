@@ -5,4 +5,8 @@ export type ModelRequest = {
   timeoutMs: number;
 };
 export type ModelReply = { text: string; usage: { inputTokens: number; outputTokens: number } };
-export type ModelClient = { complete(request: ModelRequest): Promise<ModelReply> };
+export type ModelClient = {
+  /** The model id, for the logs and the cost of a call. */
+  name?: string;
+  complete(request: ModelRequest): Promise<ModelReply>;
+};

@@ -19,6 +19,7 @@ export function createAnthropicModel({
   model: string;
 }): ModelClient {
   return {
+    name: model,
     async complete({ system, prompt, schema, timeoutMs }) {
       const response = await client.messages.create(
         {

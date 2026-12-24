@@ -8,6 +8,7 @@ export const getProfile = defineTool(
     if (!trip.members.some((m) => m.id === member)) {
       return fail(`get_profile: no member "${member}" in this trip`);
     }
-    return ok({ member, interests: trip.interests[member] ?? [] });
+    const visited = trip.visited?.[member];
+    return ok({ member, interests: trip.interests[member] ?? [], ...(visited && { visited }) });
   },
 );

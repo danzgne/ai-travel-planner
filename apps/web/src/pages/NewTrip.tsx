@@ -8,7 +8,8 @@ import { AgentProgress } from "../components/AgentProgress.tsx";
 import { PlacePicker } from "../components/PlacePicker.tsx";
 import { Stepper } from "../components/Stepper.tsx";
 import { usePlaces, type PlaceSummary } from "../places.ts";
-import type { Proposal, Trip } from "../types.ts";
+import { useApi } from "../useApi.ts";
+import type { Plan, Proposal, Trip } from "../types.ts";
 import type { Group } from "./Groups.tsx";
 
 const MAX_DATES = 7;
@@ -31,6 +32,9 @@ export function NewTrip() {
   const [start, setStart] = useState<PlaceSummary | null>(null);
   const [error, setError] = useState("");
   const { busy, guard } = useBusy();
+  const [manual, setManual] = useState(false);
+  const { data: calendar } = useApi<{ holidays: { date: string; name: string }[] }>("/holidays");
+  const holidays = calendar?.holidays.filter((h) => dates.includes(h.date)) ?? [];
   // The trip a failed proposal request belongs to, reused only while the body is unchanged.
   const made = useRef<{ body: string; id: string } | null>(null);
   // ?start=<placeId> preselects the starting point once, when the places have loaded.
@@ -59,6 +63,8 @@ export function NewTrip() {
 
   const onSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const byHand = (e.nativeEvent.submitter as HTMLButtonElement | null)?.value === "manual";
+    setManual(byHand);
     setError("");
     if (!start) return setError("Hãy chọn điểm xuất phát.");
     if (dates.some((d) => !d)) return setError("Hãy chọn đủ các ngày đi.");
@@ -73,6 +79,11 @@ export function NewTrip() {
           startingPoint: start.id,
           ...(who ? {} : { amountVnd: Number(amount) }),
         };
+        if (byHand) {
+          const { id } = await sendJson<Trip>("/trips", "POST", body);
+          const plan = await api<Plan>(`/trips/${id}/manual-plan`, { method: "POST" });
+          return void navigate(`/plans/${plan.id}`);
+        }
         const json = JSON.stringify(body);
         if (made.current?.body !== json) {
           made.current = { body: json, id: (await sendJson<Trip>("/trips", "POST", body)).id };
@@ -92,7 +103,7 @@ export function NewTrip() {
       <h1>Lập lịch trình</h1>
       <p className="lede">
         Cho trợ lý biết bạn đi khi nào, từ đâu và chi bao nhiêu. Trợ lý sẽ đề xuất các địa điểm để
-        bạn chọn.
+        bạn chọn. Hoặc bạn tự lập, với cùng dữ liệu và cùng bộ kiểm tra.
       </p>
       <form className="form panel narrow" onSubmit={onSubmit} aria-busy={busy}>
         <fieldset className="plain-set" disabled={busy}>
@@ -166,6 +177,13 @@ export function NewTrip() {
             )}
           </fieldset>
 
+          {holidays.map((h) => (
+            <p key={h.date} className="notice small">
+              {h.date.split("-").reverse().join("/")} là {h.name}: nhiều nơi có thể đổi giờ hoặc
+              nghỉ. Trợ lý sẽ ưu tiên nơi có giờ ngày lễ rõ ràng.
+            </p>
+          ))}
+
           <div className="hours-row">
             <label className="field">
               <span>Từ giờ</span>
@@ -207,15 +225,20 @@ export function NewTrip() {
           </div>
         </fieldset>
 
-        {busy && <AgentProgress label="Trợ lý đang chọn địa điểm… (tối đa 90 giây)" />}
+        {busy && !manual && <AgentProgress label="Trợ lý đang chọn địa điểm… (tối đa 90 giây)" />}
         {error && (
           <p role="alert" className="status-error">
             {error}
           </p>
         )}
-        <button type="submit" className="btn-primary" disabled={busy}>
-          {busy ? "Đang lập đề xuất…" : "Nhờ trợ lý đề xuất"}
-        </button>
+        <div className="action-row">
+          <button type="submit" value="agent" className="btn-primary" disabled={busy}>
+            {busy && !manual ? "Đang lập đề xuất…" : "Nhờ trợ lý đề xuất"}
+          </button>
+          <button type="submit" value="manual" className="btn-ghost-solid" disabled={busy}>
+            Tự lập lịch
+          </button>
+        </div>
       </form>
       {recent.length > 0 && (
         <nav className="panel narrow" aria-labelledby="recent-heading">

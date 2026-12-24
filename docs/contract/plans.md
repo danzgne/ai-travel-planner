@@ -28,6 +28,7 @@ The Plan of `README.md` section 3, with `spending` **always** present, as `post-
 
 - **The author** gets the plan **as it is now**: the current revision, which may be newer than the last saved one, with `violations` and `spending` computed now. After a member lowers their cap, the author's Plan shows `over-member-limit`.
 - **Another member of the trip, after a save**, gets the **last saved response**: the stored response of the latest successful Save, the same JSON as it was when saved. It does not move when the author edits again, when prices change, or when a member changes their cap.
+- **Any member while editing together is on** (`manual-and-group-editing.md`) gets the current revision, as the author does.
 - **Anyone else**, and any member before the first save: `404 not-found`, as if the plan did not exist.
 
 ## 4. Editing a plan
@@ -61,7 +62,7 @@ The Plan of `README.md` section 3, with `spending` **always** present, as `post-
 - **Rule problems are not `400`.** An unknown place, a closed place, an over-limit spend and the rest of `post-plans-save.md` section 7 are stored as sent and come back in `violations`, so the author can fix them.
 - The stops are stored sorted by `date`, then `start`. `revision` goes up by 1 and the answer is `200` with the Plan (section 2).
 - The update is atomic on `revision`. A `revision` that is not the plan's current one is `409 revision-conflict` with `currentRevision`, and nothing changes.
-- A member who can see the plan but is not its author gets `403 not-plan-author`; a caller who cannot see it gets `404`.
+- A member who can see the plan but is not its author gets `403 not-plan-author`, unless editing together is on; a caller who cannot see it gets `404`.
 - Editing does not touch what was saved: the saved response, and what other members see, stay as the last Save left them.
 
 ## 5. The group's plans

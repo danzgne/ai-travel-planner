@@ -1,13 +1,25 @@
-import { useEffect, useRef, useState } from "react";
-import { ApiError, messageOf, problemSlug, sendJson } from "../api.ts";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import { api, ApiError, messageOf, problemSlug, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
 import { AgentWarning } from "../components/AgentWarning.tsx";
 import { PlacePicker } from "../components/PlacePicker.tsx";
+import { ReportStop } from "../components/ReportStop.tsx";
 import { SpendingPanel } from "../components/SpendingPanel.tsx";
 import { StopCard } from "../components/StopCard.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { Violations, violationsOfStop } from "../components/Violations.tsx";
-import { DRAFT_PREFIX, dateLabel, groupByDay, newStopTimes } from "../planUtil.ts";
+import {
+  allowDrop,
+  DRAFT_PREFIX,
+  dateLabel,
+  groupByDay,
+  moveToDay,
+  newStopTimes,
+  readDrop,
+  reorderStops,
+  sameStops,
+  stopKey,
+} from "../planUtil.ts";
 import { placeName, type PlaceSummary } from "../places.ts";
 import { useMenus } from "../usePlan.ts";
 import type { Plan, Stop, Trip, Violation } from "../types.ts";
@@ -19,8 +31,11 @@ interface Props {
   places: PlaceSummary[];
   byId: Map<string, PlaceSummary>;
   onPlan: (p: Plan) => void;
-  reload: () => Promise<Plan>;
+  isAuthor: boolean;
+  userId: string | undefined;
 }
+
+const POLL_MS = 5000;
 
 const asViolations = (e: unknown): Violation[] =>
   e instanceof ApiError && Array.isArray(e.body.violations)
@@ -62,21 +77,22 @@ function writeDraft(planId: string, revision: number, stops: Stop[] | null) {
   }
 }
 
-export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }: Props) {
+export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor, userId }: Props) {
   // Unsaved stops from an earlier visit to this plan, if any (read once, on mount).
   const [initialDraft] = useState(() => readDraft(plan.id, plan.revision));
   const [stops, setStops] = useState<Stop[]>(initialDraft ?? plan.stops);
   const [restored, setRestored] = useState(
-    () => initialDraft !== null && JSON.stringify(initialDraft) !== JSON.stringify(plan.stops),
+    () => initialDraft !== null && !sameStops(initialDraft, plan.stops),
   );
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
+  // Someone else's newer version, while this page holds edits that are not in it.
+  const [conflict, setConflict] = useState<Plan | null>(null);
   const [rejected, setRejected] = useState<Violation[]>([]);
   const [addDate, setAddDate] = useState(trip.dates[0] ?? "");
   const { busy, guard } = useBusy();
   const toast = useToast();
   const { menus, ensure } = useMenus(stops.map((s) => s.place));
-  const dirty = JSON.stringify(stops) !== JSON.stringify(plan.stops);
+  const dirty = !sameStops(stops, plan.stops);
   const blankTimes = stops.some((s) => !s.start || !s.end);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Thành viên";
   // The anchor of a stop just added, scrolled into view once it has rendered.
@@ -116,10 +132,38 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
     onPlan(p);
     setStops(p.stops);
     setRestored(false);
+    setConflict(null);
   };
+  const editorOf = (p: Plan) =>
+    p.editedBy && p.editedBy !== userId ? nameOf(p.editedBy) : "Một nơi khác";
+  // Never drops an edit: a newer version is taken at once only when there is nothing to lose.
+  const meet = (theirs: Plan) => {
+    if (dirty && !sameStops(stops, theirs.stops)) return setConflict(theirs);
+    adopt(theirs);
+    toast(`${editorOf(theirs)} vừa sửa lịch trình, trang đã cập nhật`);
+  };
+
+  const onPolled = useRef<(theirs: Plan) => void>(() => undefined);
+  useEffect(() => {
+    onPolled.current = (theirs) => {
+      if (busy || !plan.coEditing) return;
+      if (theirs.revision > plan.revision) meet(theirs);
+      else if (theirs.coEditing !== plan.coEditing || theirs.savedAt !== plan.savedAt)
+        onPlan(theirs);
+    };
+  });
+  useEffect(() => {
+    if (!plan.coEditing) return;
+    const timer = setInterval(() => {
+      api<Plan>(`/plans/${plan.id}`).then(
+        (theirs) => onPolled.current(theirs),
+        () => undefined,
+      );
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [plan.id, plan.coEditing]);
   const run = (job: () => Promise<void>) => {
     setError("");
-    setConflict(false);
     setRejected([]);
     return guard(async () => {
       try {
@@ -127,12 +171,10 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
       } catch (e) {
         if (problemSlug(e) === "revision-conflict") {
           try {
-            adopt(await reload());
-            setConflict(true);
-            toast(messageOf(e));
+            meet(await api<Plan>(`/plans/${plan.id}`));
           } catch {
             setError(
-              "Lịch trình đã được thay đổi ở nơi khác nhưng chưa tải lại được. Các chỉnh sửa của bạn vẫn được giữ, hãy tải lại trang.",
+              "Lịch trình đã được thay đổi ở nơi khác nhưng chưa tải lại được. Các chỉnh sửa của bạn vẫn được giữ, hãy thử lại.",
             );
           }
           return;
@@ -172,13 +214,37 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
     });
   };
 
-  const onAdd = (p: PlaceSummary) =>
+  const onCoEditing = (enabled: boolean) =>
+    void run(async () => {
+      onPlan(await sendJson<Plan>(`/plans/${plan.id}/co-editing`, "PUT", { enabled }));
+      toast(enabled ? "Cả nhóm sửa được lịch trình này" : "Chỉ còn bạn sửa được lịch trình này");
+    });
+
+  const onDrop = (e: DragEvent, date: string, index?: number) => {
+    const dragged = readDrop(e);
+    if (!dragged) return;
+    if ("place" in dragged) {
+      const place = byId.get(dragged.place);
+      if (place) onAdd(place, date);
+      return;
+    }
+    const from = dragged.stop;
+    setStops((l) =>
+      l[from]?.date !== date
+        ? moveToDay(l, from, date, trip.hours)
+        : index === undefined
+          ? l
+          : reorderStops(l, from, index),
+    );
+  };
+
+  const onAdd = (p: PlaceSummary, date = addDate) =>
     void run(async () => {
       const first = (await ensure(p.id))[0];
       if (!first) return setError("Địa điểm này chưa có thực đơn nên chưa thêm được.");
-      const { start, end } = newStopTimes(stops, addDate, trip.hours);
+      const { start, end } = newStopTimes(stops, date, trip.hours);
       const added: Stop = {
-        date: addDate,
+        date,
         place: p.id,
         start,
         end,
@@ -190,7 +256,10 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
     });
 
   const markers = dirty ? [] : plan.violations; // pointers index the saved order
-  const days = groupByDay(stops);
+  const days = groupByDay(stops, trip.dates);
+  const inPlan = (s: Stop) => plan.stops.some((x) => x.date === s.date && x.place === s.place);
+  const swapWith = (index: number, other: number | undefined) =>
+    other === undefined ? undefined : () => setStops((l) => reorderStops(l, index, other));
   const saved = plan.status === "saved";
   const shareLabel = saved
     ? trip.groupId
@@ -219,12 +288,40 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
         </p>
       )}
       {conflict && (
-        <p className="status-error" role="alert">
-          Lịch trình đã được thay đổi ở nơi khác. Các chỉnh sửa của bạn trên trang này đã được thay
-          bằng bản mới nhất.
+        <ConflictPanel
+          who={editorOf(conflict)}
+          mine={stops}
+          theirs={conflict.stops}
+          describe={(s) => `${dateLabel(s.date)} ${s.start}–${s.end} ${placeName(byId, s.place)}`}
+          onTheirs={() => adopt(conflict)}
+          onMine={() => {
+            onPlan(conflict);
+            setConflict(null);
+          }}
+        />
+      )}
+      {trip.groupId && isAuthor && (
+        <label className="check co-editing">
+          <input
+            type="checkbox"
+            checked={plan.coEditing === true}
+            disabled={busy || plan.savedRevision === null}
+            onChange={(e) => onCoEditing(e.target.checked)}
+          />
+          Cho cả nhóm cùng sửa
+          {plan.savedRevision === null && (
+            <span className="muted small">(lưu và chia sẻ lần đầu rồi mới bật được)</span>
+          )}
+        </label>
+      )}
+      {plan.coEditing && (
+        <p className="muted small" role="status">
+          Cả nhóm đang sửa chung, trang tự cập nhật.
+          {plan.editedBy && ` Người sửa gần nhất: ${nameOf(plan.editedBy)}.`}
+          {!isAuthor && ` Khi xong, ${nameOf(plan.authorId)} là người lưu bản chính thức.`}
         </p>
       )}
-      {saved && (
+      {saved && isAuthor && (
         <p className="panel saved-note" role="status">
           Bản này đã được lưu{trip.groupId && " và chia sẻ cho nhóm"}. Nếu sửa tiếp, hãy lưu và chia
           sẻ lại.
@@ -236,30 +333,50 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
         </p>
       )}
       <Violations list={plan.violations} />
-      <fieldset className="plain-set" disabled={busy}>
-        {days.map((d) => (
-          <div key={d.date} className="day">
-            <h2>{dateLabel(d.date)}</h2>
-            <ol className="stops">
-              {d.stops.map(({ stop, index }) => (
-                <StopCard
-                  key={index}
-                  id={`stop-${index}`}
-                  stop={stop}
-                  number={index + 1}
-                  name={placeName(byId, stop.place)}
-                  menu={menus.get(stop.place)}
-                  members={members}
-                  violations={violationsOfStop(markers, index)}
-                  onChange={(s) => setStops((l) => l.map((x, i) => (i === index ? s : x)))}
-                  onRemove={() => setStops((l) => l.filter((_, i) => i !== index))}
-                />
-              ))}
-            </ol>
-          </div>
-        ))}
-        {stops.length === 0 && <p className="status">Lịch trình chưa có điểm dừng nào.</p>}
-
+      <fieldset className="plain-set editor" disabled={busy}>
+        <div className="editor-days">
+          {days.map((d) => (
+            <div
+              key={d.date}
+              className="day"
+              onDragOver={allowDrop}
+              onDrop={(e) => onDrop(e, d.date)}
+            >
+              <h2>{dateLabel(d.date)}</h2>
+              <ol className="stops">
+                {d.stops.map(({ stop, index }, at) => (
+                  <StopCard
+                    key={index}
+                    id={`stop-${index}`}
+                    stop={stop}
+                    number={index + 1}
+                    name={placeName(byId, stop.place)}
+                    menu={menus.get(stop.place)}
+                    members={members}
+                    violations={violationsOfStop(markers, index)}
+                    onChange={(s) => setStops((l) => l.map((x, i) => (i === index ? s : x)))}
+                    onRemove={() => setStops((l) => l.filter((_, i) => i !== index))}
+                    move={{
+                      index,
+                      dates: trip.dates,
+                      onUp: swapWith(index, d.stops[at - 1]?.index),
+                      onDown: swapWith(index, d.stops[at + 1]?.index),
+                      onDate: (date) => setStops((l) => moveToDay(l, index, date, trip.hours)),
+                      onDrop: (e) => onDrop(e, d.date, index),
+                    }}
+                  >
+                    {inPlan(stop) && <ReportStop planId={plan.id} stop={stop} />}
+                  </StopCard>
+                ))}
+              </ol>
+              {d.stops.length === 0 && (
+                <p className="day-empty muted">
+                  Chưa có điểm dừng nào. Kéo một địa điểm vào đây, hoặc thêm ở bên dưới.
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
         <div className="panel add-stop">
           <h2>Thêm điểm dừng</h2>
           <label className="field">
@@ -272,7 +389,13 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
               ))}
             </select>
           </label>
-          <PlacePicker places={places} label="Địa điểm" candidatesOnly onPick={onAdd} />
+          <PlacePicker
+            places={places}
+            label="Địa điểm"
+            candidatesOnly
+            draggable
+            onPick={(p) => onAdd(p)}
+          />
         </div>
       </fieldset>
 
@@ -296,28 +419,94 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, reload }
           {error}
         </p>
       )}
-      <div className="action-bar">
-        {plan.violations.length > 0 && (
-          <p className="small status-error">
-            Còn {plan.violations.length} vi phạm; máy chủ sẽ từ chối khi chia sẻ.
-          </p>
-        )}
-        {dirty ? (
-          <>
-            <button type="button" className="btn-ghost-solid" disabled={busy} onClick={onSaveDraft}>
-              Lưu nháp
-            </button>
-            <button type="button" className="btn-primary" disabled={busy} onClick={onSaveAndShare}>
-              Lưu thay đổi và chia sẻ
-            </button>
-          </>
-        ) : (
-          // Always enabled: pressing it again sends the same revision, which the server replays.
-          <button type="button" className="btn-primary" disabled={busy} onClick={onShare}>
-            {shareLabel}
-          </button>
-        )}
-      </div>
+      {conflict === null && (
+        <div className="action-bar">
+          {plan.violations.length > 0 && (
+            <p className="small status-error">
+              Còn {plan.violations.length} vi phạm; máy chủ sẽ từ chối khi chia sẻ.
+            </p>
+          )}
+          {dirty ? (
+            <>
+              <button
+                type="button"
+                className="btn-ghost-solid"
+                disabled={busy}
+                onClick={onSaveDraft}
+              >
+                {isAuthor ? "Lưu nháp" : "Lưu thay đổi"}
+              </button>
+              {isAuthor && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={busy}
+                  onClick={onSaveAndShare}
+                >
+                  Lưu thay đổi và chia sẻ
+                </button>
+              )}
+            </>
+          ) : (
+            // Always enabled: pressing it again sends the same revision, which the server replays.
+            isAuthor && (
+              <button type="button" className="btn-primary" disabled={busy} onClick={onShare}>
+                {shareLabel}
+              </button>
+            )
+          )}
+        </div>
+      )}
     </>
+  );
+}
+
+interface ConflictProps {
+  who: string;
+  mine: Stop[];
+  theirs: Stop[];
+  describe: (s: Stop) => string;
+  onTheirs: () => void;
+  onMine: () => void;
+}
+
+function ConflictPanel({ who, mine, theirs, describe, onTheirs, onMine }: ConflictProps) {
+  const without = (a: Stop[], b: Stop[]) =>
+    a.filter((s) => !b.some((x) => stopKey(x) === stopKey(s)));
+  const list = (title: string, stops: Stop[]) => (
+    <div>
+      <h3>{title}</h3>
+      {stops.length === 0 ? (
+        <p className="muted small">Không có gì khác.</p>
+      ) : (
+        <ul className="small">
+          {stops.map((s, i) => (
+            <li key={i}>
+              {describe(s)} · {s.items.length} món
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+  return (
+    <div className="panel warn-box conflict" role="alert">
+      <h2>{who} vừa lưu một bản khác</h2>
+      <p>
+        Chưa có gì bị ghi đè. Chỉnh sửa của bạn vẫn còn trên trang này, hãy chọn bản để đi tiếp.
+      </p>
+      <div className="conflict-sides">
+        {list("Chỉ có trong bản mới", without(theirs, mine))}
+        {list("Chỉ có trong bản của bạn", without(mine, theirs))}
+      </div>
+      <div className="action-row">
+        <button type="button" className="btn-primary" onClick={onTheirs}>
+          Lấy bản mới, bỏ sửa của tôi
+        </button>
+        <button type="button" className="btn-ghost-solid" onClick={onMine}>
+          Giữ bản của tôi để lưu đè
+        </button>
+      </div>
+    </div>
   );
 }

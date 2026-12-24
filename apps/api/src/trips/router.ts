@@ -5,6 +5,8 @@ import type { Dataset } from "../data/dataset.ts";
 import { isRealDate, parseClock, vietnamTime } from "../data/time.ts";
 import { isUuid } from "../ids.ts";
 import { sendNotFound } from "../problems.ts";
+import { tagRequest } from "../obs/http.ts";
+import type { Logger } from "../obs/logger.ts";
 import type { Store } from "../store/types.ts";
 
 const MAX_VND = 1_000_000_000;
@@ -61,7 +63,7 @@ function amountIssues(groupId: unknown, amount: unknown): Issue[] {
     : [{ path: ["amountVnd"], message: "Use a whole number of dong from 0 to 1,000,000,000." }];
 }
 
-export function tripsRouter(store: Store, data: Dataset, now: () => Date) {
+export function tripsRouter(store: Store, data: Dataset, now: () => Date, logger: Logger) {
   const router = express.Router();
   const signedIn = requireUser(store, now);
 
@@ -97,6 +99,17 @@ export function tripsRouter(store: Store, data: Dataset, now: () => Date) {
       hours: { from, to },
       startingPoint: startingPoint as string,
       amountVnd: group === null ? (amountVnd as number) : null,
+    });
+    const ids = tagRequest(res, {
+      tripId: trip.id,
+      ...(trip.groupId && { groupId: trip.groupId }),
+    });
+    const { hours: open, amountVnd: budget } = trip;
+    logger.log("info", "trip.created", ids, {
+      dates: trip.dates,
+      hours: open,
+      startingPoint: trip.startingPoint,
+      ...(budget !== null && { amountVnd: budget }),
     });
     res.status(201).json(trip);
   });

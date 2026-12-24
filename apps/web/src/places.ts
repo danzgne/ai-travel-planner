@@ -8,6 +8,8 @@ export interface PlaceSummary {
   district: string;
   priceLevel: number;
   candidate: boolean;
+  lat: number;
+  lon: number;
   image: { page: string } | null;
 }
 
