@@ -1380,6 +1380,15 @@ section > .lede {
   margin: 0;
   min-width: 0;
 }
+/* the fieldset sits between the form and its fields, so it repeats the form's gap */
+.form > .plain-set {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.form > .plain-set > p {
+  margin: 0;
+}
 .violations .detail,
 .warn-box .small {
   display: block;
@@ -2540,5 +2549,274 @@ section > .lede {
   }
   .postcard-back {
     padding: 1.5rem 0.75rem 0.75rem;
+  }
+}
+
+/* ---- new trip: a slip with a tear-off stub that previews the trip ---- */
+.trip-page h1 {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+}
+.trip-page > .lede {
+  max-width: none;
+  margin-top: 0.5rem;
+}
+.trip-slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.trip-slip > .form {
+  gap: 1.5rem;
+  margin: 0;
+  padding: 2rem;
+}
+.trip-slip .form > .plain-set {
+  gap: 1.5rem;
+}
+.trip-slip .action-row {
+  margin-top: 0;
+}
+.trip-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.trip-pair > p {
+  align-self: end;
+  margin: 0;
+}
+.trip-slip .field select,
+.trip-slip .field input {
+  width: 100%;
+}
+.trip-slip .hours-row .field {
+  flex: 1;
+}
+/* the tear line, with a notch punched at each end */
+.trip-stub {
+  position: relative;
+  min-width: 0;
+  padding: 0.75rem;
+  border-left: 2px dashed var(--line);
+}
+.trip-stub::before,
+.trip-stub::after {
+  content: "";
+  position: absolute;
+  left: -13px;
+  width: 24px;
+  height: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.trip-stub::before {
+  top: -1px;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+.trip-stub::after {
+  bottom: -1px;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+.trip-map {
+  position: relative;
+  height: 15rem;
+  overflow: hidden;
+  background: var(--paper-deep);
+  border-radius: 0.5rem;
+}
+.trip-map-tile {
+  position: absolute;
+  max-width: none;
+  filter: sepia(0.25) saturate(0.8);
+}
+.trip-map-ring,
+.trip-map-dot,
+.trip-map-pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.trip-map-ring {
+  background: rgb(31 92 74 / 10%);
+  border: 1.5px dashed var(--accent);
+}
+.trip-map-dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--card);
+}
+.trip-map-pin {
+  width: 22px;
+  height: 22px;
+  background: var(--accent);
+  border: 5px solid var(--card);
+  box-shadow: 0 2px 6px rgb(29 38 33 / 45%);
+}
+.trip-map .stamp {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+.trip-map-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.7rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: rgb(255 252 246 / 85%);
+  border-top-left-radius: 0.5rem;
+}
+.trip-stub-body {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem 1.25rem 1rem;
+}
+.trip-stub p {
+  margin: 0;
+}
+.trip-from h2 {
+  font-size: 1.6rem;
+}
+.trip-from p {
+  margin-top: 0.35rem;
+}
+.trip-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trip-near {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  font-size: 0.85rem;
+  list-style: none;
+}
+.trip-near li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.trip-near .trip-map-dot {
+  position: static;
+  transform: none;
+}
+/* a leaf of a tear-off calendar */
+.trip-days li {
+  display: grid;
+  width: 4.5rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.trip-days li span:first-child {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.trip-days strong {
+  font: 700 1.75rem / 1.3 var(--font-display);
+  font-variant-numeric: lining-nums;
+}
+.trip-days li span:last-child {
+  padding-bottom: 0.25rem;
+  color: var(--ink-soft);
+}
+.trip-hours-bar {
+  position: relative;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  background: var(--paper-deep);
+  border-radius: 999px;
+}
+.trip-hours-bar span {
+  position: absolute;
+  inset-block: 0;
+  background: var(--accent);
+  border-radius: 999px;
+}
+.trip-hours-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.trip-budget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+  align-items: baseline;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.trip-budget strong {
+  font: 700 1.9rem / 1.3 var(--font-display);
+  font-variant-numeric: lining-nums;
+}
+.trip-recent {
+  margin-top: 2rem;
+}
+.trip-recent h2 {
+  font-size: 1.2rem;
+}
+.trip-recent ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 900px) {
+  .trip-slip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trip-slip > .form {
+    padding: 1.5rem 1.25rem;
+  }
+  .trip-stub {
+    border-top: 2px dashed var(--line);
+    border-left: 0;
+  }
+  .trip-stub::before,
+  .trip-stub::after {
+    top: -13px;
+    width: 12px;
+    height: 24px;
+    border: 1px solid var(--line);
+  }
+  .trip-stub::before {
+    left: -1px;
+    border-left: 0;
+    border-radius: 0 12px 12px 0;
+  }
+  .trip-stub::after {
+    right: -1px;
+    bottom: auto;
+    left: auto;
+    border-right: 0;
+    border-radius: 12px 0 0 12px;
+  }
+}
+@media (max-width: 480px) {
+  .trip-pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

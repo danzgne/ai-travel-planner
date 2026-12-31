@@ -2,14 +2,14 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { PlaceSummary } from "../places.ts";
 
-const TILE = 256;
+export const TILE = 256;
 const WIDTH = 720;
 const HEIGHT = 420;
 const MIN_ZOOM = 9;
 const MAX_ZOOM = 16;
 
-const worldX = (lon: number, zoom: number) => ((lon + 180) / 360) * TILE * 2 ** zoom;
-const worldY = (lat: number, zoom: number) => {
+export const worldX = (lon: number, zoom: number) => ((lon + 180) / 360) * TILE * 2 ** zoom;
+export const worldY = (lat: number, zoom: number) => {
   const s = Math.sin((lat * Math.PI) / 180);
   return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** zoom;
 };
