@@ -1,12 +1,76 @@
-import { useId, useRef, useState, type SubmitEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { messageOf, problemSlug, sendJson, str } from "../api.ts";
 import { safeNext, saveSession, signOut, useUser, type User } from "../auth.ts";
 import { useBusy } from "../busy.ts";
 import { useConfirm } from "../components/ConfirmDialog.tsx";
 import { useToast } from "../components/Toast.tsx";
+import { imageSrc } from "../images.ts";
 
 type FieldName = "displayName" | "email" | "password";
+
+const COMMONS = "https://commons.wikimedia.org/wiki/File:";
+const COVER = `${COMMONS}Ho_Chi_Minh_City,_Central_Post_Office,_2020-01_CN-01.jpg`;
+const STAMP = `${COMMONS}T%C3%A2n_%C4%90%E1%BB%8Bnh_Church_20190922.jpg`;
+
+/** The page as a postcard from the Saigon post office: the photo on one side, the form on the other. */
+function Postcard({
+  title,
+  intro,
+  children,
+}: {
+  title: string;
+  intro: string;
+  children: ReactNode;
+}) {
+  const today = new Date().toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
+  });
+  return (
+    <section className="postcard-page">
+      <title>{`${title} · AI Travel Planner`}</title>
+      <div className="postcard">
+        <div className="postcard-photo">
+          <img src={imageSrc(COVER, 1280) ?? undefined} alt="Bưu điện Trung tâm Sài Gòn" />
+          <p>
+            Gửi từ <span>Sài Gòn</span>
+          </p>
+        </div>
+        <div className="postcard-back">
+          <div className="postcard-head">
+            <div>
+              <h1>{title}</h1>
+              <p className="muted">{intro}</p>
+            </div>
+            <div className="postage" aria-hidden="true">
+              <div className="stamp">
+                <img src={imageSrc(STAMP, 330) ?? undefined} alt="" />
+              </div>
+              <svg className="postmark" viewBox="0 0 150 90">
+                <path id="postmark-arc" d="M 14 45 a 31 31 0 0 1 62 0" />
+                <circle cx="45" cy="45" r="42" />
+                <circle cx="45" cy="45" r="26" />
+                <path d="M 88 28 q 8 -7 16 0 t 16 0 t 16 0 M 90 40 q 8 -7 16 0 t 16 0 t 16 0 M 90 52 q 8 -7 16 0 t 16 0 t 16 0 M 88 64 q 8 -7 16 0 t 16 0 t 16 0" />
+                <text>
+                  <textPath href="#postmark-arc" startOffset="50%">
+                    SÀI GÒN
+                  </textPath>
+                </text>
+                <text x="45" y="48">
+                  {today}
+                </text>
+              </svg>
+            </div>
+          </div>
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function SignIn() {
   const [params] = useSearchParams();
@@ -25,6 +89,13 @@ export function SignIn() {
 
   const next = safeNext(params.get("next"));
   const isInvalid = (f: FieldName) => (invalid.includes(f) ? true : undefined);
+
+  // An error about one form says nothing about the other.
+  function switchTo(m: "in" | "up") {
+    setMode(m);
+    setError("");
+    setInvalid([]);
+  }
 
   function onSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -74,38 +145,36 @@ export function SignIn() {
 
   if (user && !leaving.current)
     return (
-      <section className="narrow">
-        <title>{`Đăng nhập · AI Travel Planner`}</title>
-        <h1>Đăng nhập</h1>
-        <div className="panel signed-in">
-          <p>
-            Bạn đang đăng nhập với tên <strong>{user.displayName}</strong>.
-          </p>
-          <div className="action-row">
-            <button type="button" className="btn-primary" onClick={() => void navigate(next)}>
-              Tiếp tục
-            </button>
-            <button type="button" className="btn-ghost-solid" onClick={() => void onSignOut()}>
-              Đăng xuất
-            </button>
-          </div>
+      <Postcard title="Đăng nhập" intro={`Bạn đang đăng nhập với tên ${user.displayName}.`}>
+        <div className="action-row">
+          <button type="button" className="btn-primary" onClick={() => void navigate(next)}>
+            Tiếp tục
+          </button>
+          <button type="button" className="btn-ghost-solid" onClick={() => void onSignOut()}>
+            Đăng xuất
+          </button>
         </div>
-      </section>
+      </Postcard>
     );
 
   return (
-    <section className="narrow">
-      <title>{`${mode === "in" ? "Đăng nhập" : "Tạo tài khoản"} · AI Travel Planner`}</title>
-      <h1>{mode === "in" ? "Đăng nhập" : "Tạo tài khoản"}</h1>
+    <Postcard
+      title={mode === "in" ? "Đăng nhập" : "Tạo tài khoản"}
+      intro={
+        mode === "in"
+          ? "Mở lại lịch trình, nhóm và địa điểm bạn đã lưu"
+          : "Để lập lịch trình cùng trợ lý, rủ nhóm đi chung và lưu địa điểm"
+      }
+    >
       <div className="tabs" role="group" aria-label="Chế độ">
-        <button type="button" aria-pressed={mode === "in"} onClick={() => setMode("in")}>
+        <button type="button" aria-pressed={mode === "in"} onClick={() => switchTo("in")}>
           Đăng nhập
         </button>
-        <button type="button" aria-pressed={mode === "up"} onClick={() => setMode("up")}>
+        <button type="button" aria-pressed={mode === "up"} onClick={() => switchTo("up")}>
           Đăng ký
         </button>
       </div>
-      <form key={mode} onSubmit={onSubmit} className="form panel">
+      <form key={mode} onSubmit={onSubmit} className="form">
         {mode === "up" && (
           <label className="field">
             <span>Tên hiển thị</span>
@@ -145,11 +214,11 @@ export function SignIn() {
             />
             <button
               type="button"
-              className="btn-ghost-solid password-toggle"
-              aria-pressed={showPassword}
+              className="password-toggle"
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
               onClick={() => setShowPassword((v) => !v)}
             >
-              Hiện mật khẩu
+              {showPassword ? "Ẩn" : "Hiện"}
             </button>
           </div>
         </div>
@@ -162,9 +231,6 @@ export function SignIn() {
           {mode === "in" ? "Đăng nhập" : "Đăng ký"}
         </button>
       </form>
-      <p className="muted small">
-        <Link to="/">← Tìm địa điểm</Link>
-      </p>
-    </section>
+    </Postcard>
   );
 }

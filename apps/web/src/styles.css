@@ -758,31 +758,6 @@ h2 {
 .field input[aria-invalid="true"] {
   border-color: var(--warn);
 }
-/* The input always takes the full width; the show/hide toggle is a small text button under it. */
-.password-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.25rem 0.5rem;
-}
-.password-row input {
-  flex: 1 1 100%;
-  width: 100%;
-  min-width: 0;
-}
-.password-row .password-toggle {
-  height: auto;
-  min-height: 44px;
-  padding: 0 0.25rem;
-  font-size: 0.9rem;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  text-decoration: underline;
-}
-.signed-in p {
-  margin: 0;
-}
 .action-row {
   display: flex;
   flex-wrap: wrap;
@@ -2381,4 +2356,189 @@ section > .lede {
 
 .card .badge {
   display: inline-block;
+}
+
+/* ---- sign in: a postcard from the Saigon post office ---- */
+.postcard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  min-height: 38rem;
+  padding: 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.postcard-photo {
+  position: relative;
+  overflow: hidden;
+  background: #c3cfe0; /* the photo's sky, shown until it loads */
+  border-radius: 0.5rem;
+}
+.postcard-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 100%;
+}
+.postcard-photo p {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.75rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-style: italic;
+  line-height: 1.1;
+}
+.postcard-photo p span {
+  display: block;
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 700;
+  color: var(--accent);
+}
+.postcard-back {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.75rem 2rem 1.75rem 2.5rem;
+}
+.postcard-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 8rem;
+}
+.postcard-head h1 {
+  font-size: 2.25rem;
+}
+.postcard-head p {
+  max-width: 14.5rem; /* clear of the postmark */
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+.postage {
+  position: relative;
+  flex: none;
+}
+.stamp {
+  padding: 8px;
+  background: var(--paper-deep);
+  /* 8px tiles punch half holes along the edge; the second layer fills the middle back in */
+  mask:
+    radial-gradient(2.5px, transparent 96%, #000) -4px -4px / 8px 8px,
+    linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat;
+}
+.stamp img {
+  width: 72px;
+  height: 88px;
+  object-fit: cover;
+}
+.postmark {
+  position: absolute;
+  top: 2.75rem;
+  right: 1.5rem;
+  width: 9.5rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  opacity: 0.7;
+  transform: rotate(-12deg);
+}
+.postmark path:first-child {
+  stroke: none;
+}
+.postmark text {
+  font-size: 9px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--ink);
+  stroke: none;
+}
+.postcard .form {
+  width: 100%;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+/* the ruled address lines of a postcard */
+.postcard .field input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1rem;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ink-soft);
+  border-radius: 0;
+}
+.postcard .field input:hover,
+.postcard .field input:focus-visible {
+  border-color: var(--accent);
+}
+.postcard .field input:focus-visible {
+  outline: 0;
+  box-shadow: 0 2px 0 var(--accent);
+}
+.postcard .field input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+.password-row {
+  position: relative;
+}
+.postcard .password-row input {
+  padding-right: 3.5rem;
+}
+.password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 2.75rem;
+  padding: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: right;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.postcard .form .btn-primary {
+  align-self: stretch;
+  margin-top: 0.5rem;
+}
+@media (max-width: 1240px) {
+  .postmark {
+    top: 4rem;
+    right: 0;
+    width: 6rem;
+  }
+}
+@media (max-width: 860px) {
+  .postcard {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .postcard-photo {
+    height: 13rem;
+  }
+  .postcard-photo img {
+    object-position: 50% 15%;
+  }
+  .postcard-photo p {
+    top: 1rem;
+    left: 1rem;
+    font-size: 1rem;
+  }
+  .postcard-photo p span {
+    font-size: 2rem;
+  }
+  .postcard-head h1 {
+    font-size: 1.75rem;
+  }
+  .postcard-back {
+    padding: 1.5rem 0.75rem 0.75rem;
+  }
 }
