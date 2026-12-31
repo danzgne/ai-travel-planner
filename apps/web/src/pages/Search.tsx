@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, messageOf } from "../api.ts";
 import { useUser } from "../auth.ts";
@@ -117,11 +117,13 @@ interface FilterFormProps {
   initial: Values;
   onApply: (values: Values) => void;
   onOpenNow: (values: Values) => void;
+  children: ReactNode; // the name search, first in the form
 }
 
 // Mounted with a key on the API query, so it starts again from the URL after every change.
-function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
+function FilterForm({ initial, onApply, onOpenNow, children }: FilterFormProps) {
   const [v, setV] = useState<Values>(initial);
+  const [open, setOpen] = useState(false); // phones and tablets only: the CSS always shows the fields on desktop
   const update = (field: Field, value: string) => setV((cur) => ({ ...cur, [field]: value }));
 
   function onSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -130,8 +132,22 @@ function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="filters" aria-label="Bộ lọc địa điểm">
-      <label className="field field-wide">
+    <form
+      onSubmit={onSubmit}
+      className="filters"
+      data-open={open || undefined}
+      aria-label="Bộ lọc địa điểm"
+    >
+      {children}
+      <button
+        type="button"
+        className="btn-ghost-solid filters-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? "Thu gọn bộ lọc" : "Bộ lọc"}
+      </button>
+      <label className="field">
         <span>Loại hình</span>
         <select value={v.type} onChange={(e) => update("type", e.target.value)}>
           <option value="">Tất cả</option>
@@ -173,9 +189,9 @@ function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
         </select>
       </label>
       <fieldset className="time-fieldset">
-        <legend>Mở cửa vào lúc</legend>
+        <legend className="visually-hidden">Mở cửa vào lúc</legend>
         <label className="field">
-          <span>Ngày</span>
+          <span>Mở cửa ngày</span>
           <select value={v.day} onChange={(e) => update("day", e.target.value)}>
             <option value="">Bất kỳ</option>
             {DAYS.map((d) => (
@@ -186,19 +202,19 @@ function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
           </select>
         </label>
         <label className="field">
-          <span>Giờ</span>
+          <span>Vào lúc</span>
           <input type="time" value={v.time} onChange={(e) => update("time", e.target.value)} />
         </label>
-        <button type="button" className="btn-ghost-solid time-now" onClick={() => onOpenNow(v)}>
-          Đang mở cửa
-        </button>
-        {v.day && !v.time && <p className="field-hint">Chọn thêm giờ để lọc theo giờ mở cửa.</p>}
       </fieldset>
       <div className="filter-actions">
-        <button type="submit" className="btn-primary">
+        <button type="submit" className="btn-ghost-solid">
           Tìm địa điểm
         </button>
+        <button type="button" className="btn-link" onClick={() => onOpenNow(v)}>
+          Đang mở cửa
+        </button>
       </div>
+      {v.day && !v.time && <p className="field-hint">Chọn thêm giờ để lọc theo giờ mở cửa.</p>}
     </form>
   );
 }
@@ -315,12 +331,18 @@ export function Search() {
       </section>
 
       {/* key remounts the form when the filters change (URL, back/forward, chips) */}
-      <FilterForm
-        key={query}
-        initial={valuesOf(params)}
-        onApply={applyFilters}
-        onOpenNow={openNow}
-      />
+      <FilterForm key={query} initial={valuesOf(params)} onApply={applyFilters} onOpenNow={openNow}>
+        <label className="field name-search">
+          <span>Tìm theo tên</span>
+          <input
+            type="search"
+            value={nameText}
+            onChange={(e) => onName(e.target.value)}
+            placeholder="Ví dụ: chợ, bảo tàng"
+            autoComplete="off"
+          />
+        </label>
+      </FilterForm>
 
       {chips.length > 0 && (
         <div className="chips" aria-label="Bộ lọc đang dùng">
@@ -342,19 +364,6 @@ export function Search() {
       )}
 
       <section className="results-area" aria-label="Kết quả">
-        <div className="name-search">
-          <label className="field">
-            <span>Tìm theo tên</span>
-            <input
-              type="search"
-              value={nameText}
-              onChange={(e) => onName(e.target.value)}
-              placeholder="Ví dụ: chợ, bảo tàng"
-              autoComplete="off"
-            />
-          </label>
-        </div>
-
         {notice?.query === query && (
           <p className="notice" role="status">
             {notice.text}
@@ -375,7 +384,7 @@ export function Search() {
               Đang hiển thị <strong>{visible.length}</strong>/{matches.length} địa điểm
             </p>
             <ol className="results">
-              {visible.map((p, i) => (
+              {visible.map((p) => (
                 <li key={p.id} data-group={categoryGroup(p.category)}>
                   <Link to={`/places/${p.id}`} state={{ from: location.search }} className="result">
                     <span className="result-thumb" aria-hidden="true">
@@ -390,7 +399,6 @@ export function Search() {
                       ) : (
                         <span className="result-placeholder">{p.name.charAt(0)}</span>
                       )}
-                      <span className="result-index">{String(i + 1).padStart(2, "0")}</span>
                     </span>
                     <span className="result-body">
                       <span className="result-category">{categoryLabel(p.category)}</span>

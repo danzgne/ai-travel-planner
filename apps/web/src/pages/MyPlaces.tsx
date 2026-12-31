@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { VisitMap } from "../components/VisitMap.tsx";
-import { categoryLabel } from "../labels.ts";
+import { categoryLabel, formatDateTime } from "../labels.ts";
 import { placeName, usePlaces } from "../places.ts";
 import type { MyPlaces as Mine, StopReport } from "../types.ts";
 import { useApi } from "../useApi.ts";
@@ -51,7 +51,7 @@ function Places({ visited }: { visited: boolean }) {
             <li key={v.placeId} className="panel card">
               <Link to={`/places/${v.placeId}`}>{placeName(byId, v.placeId)}</Link>
               <p className="muted small">
-                {v.count} lần, gần nhất {new Date(v.lastAt).toLocaleString("vi-VN")}
+                {v.count} lần, gần nhất {formatDateTime(v.lastAt)}
               </p>
             </li>
           ))}

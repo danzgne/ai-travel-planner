@@ -90,6 +90,28 @@ export const isVndInput = (raw: string) => {
 const vndFmt = new Intl.NumberFormat("vi-VN");
 export const formatVnd = (n: number) => `${vndFmt.format(n)} ₫`;
 
+/** Micro-dollars as "$0,0009", with the decimal comma the rest of the page uses. */
+export const formatUsd = (micro: number, digits = 4) =>
+  `$${(micro / 1_000_000).toLocaleString("vi-VN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`;
+
+const dateTimeFmt = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+/** "15:27 31/12/2026" in Ho Chi Minh City. An empty or damaged timestamp gives "". */
+export const formatDateTime = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : dateTimeFmt.format(date);
+};
+
 const WEEKDAY_KEYS: Record<string, string> = {
   Sun: "sun",
   Mon: "mon",

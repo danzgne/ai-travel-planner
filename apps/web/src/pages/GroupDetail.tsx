@@ -6,7 +6,7 @@ import { useBusy } from "../busy.ts";
 import { useConfirm } from "../components/ConfirmDialog.tsx";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
-import { formatVnd, isVndInput, MAX_VND } from "../labels.ts";
+import { formatDateTime, formatVnd, isVndInput, MAX_VND } from "../labels.ts";
 import { dateLabel } from "../planUtil.ts";
 import type { Plan } from "../types.ts";
 import type { Group } from "./Groups.tsx";
@@ -217,7 +217,7 @@ export function GroupDetail() {
                 <tr key={m.userId} data-you={you || undefined}>
                   <th scope="row">
                     {m.displayName}
-                    {m.userId === group.ownerId && <span className="badge"> Chủ nhóm</span>}
+                    {m.userId === group.ownerId && <span className="badge">Chủ nhóm</span>}
                     {you && <span className="badge badge-you">Bạn</span>}
                   </th>
                   <td data-label="Mức trần cá nhân">
@@ -311,7 +311,7 @@ export function GroupDetail() {
               return (
                 <li key={p.id}>
                   <Link to={`/plans/${p.id}`}>
-                    Lịch trình lưu lúc {new Date(p.savedAt ?? "").toLocaleString("vi-VN")}
+                    Lịch trình lưu lúc {formatDateTime(p.savedAt ?? "")}
                   </Link>
                   <span className="muted small">
                     {" "}

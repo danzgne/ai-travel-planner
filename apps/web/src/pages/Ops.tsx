@@ -17,6 +17,7 @@ const TABS = {
   reports: "Báo cáo điểm dừng",
 } as const;
 
+// Logs and traces keep the seconds; everywhere else uses formatDateTime.
 export const clock = (iso: string) =>
   new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 

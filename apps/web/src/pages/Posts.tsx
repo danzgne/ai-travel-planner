@@ -5,6 +5,7 @@ import { useBusy } from "../busy.ts";
 import { PlacePicker } from "../components/PlacePicker.tsx";
 import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
+import { formatDateTime } from "../labels.ts";
 import { useRole } from "../me.ts";
 import { placeName, usePlaces, type PlaceSummary } from "../places.ts";
 import type { Post, PostComment } from "../types.ts";
@@ -28,7 +29,7 @@ export function PostBody({ post, byId }: { post: Post; byId: Map<string, PlaceSu
       </p>
       <p className="post-text">{post.text}</p>
       <p className="muted small">
-        {new Date(post.createdAt).toLocaleString("vi-VN")}
+        {formatDateTime(post.createdAt)}
         {post.placeId && (
           <>
             {" · "}
@@ -68,7 +69,7 @@ function Comments({ postId, onAdded }: { postId: string; onAdded: () => void }) 
         {data?.comments.map((c) => (
           <li key={c.id}>
             <strong>{c.authorName}</strong> {c.text}{" "}
-            <span className="muted small">{new Date(c.createdAt).toLocaleString("vi-VN")}</span>
+            <span className="muted small">{formatDateTime(c.createdAt)}</span>
           </li>
         ))}
       </ul>

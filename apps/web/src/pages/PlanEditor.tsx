@@ -20,6 +20,7 @@ import {
   sameStops,
   stopKey,
 } from "../planUtil.ts";
+import { formatVnd } from "../labels.ts";
 import { placeName, type PlaceSummary } from "../places.ts";
 import { useMenus } from "../usePlan.ts";
 import type { Plan, Stop, Trip, Violation } from "../types.ts";
@@ -260,6 +261,11 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
   const inPlan = (s: Stop) => plan.stops.some((x) => x.date === s.date && x.place === s.place);
   const swapWith = (index: number, other: number | undefined) =>
     other === undefined ? undefined : () => setStops((l) => reorderStops(l, index, other));
+  // A stop keeps its card (open or closed) when it moves up or down, so the key follows the place.
+  const keyOf = (list: { stop: Stop }[], at: number) => {
+    const place = list[at]?.stop.place ?? "";
+    return `${place}#${list.slice(0, at).filter((x) => x.stop.place === place).length}`;
+  };
   const saved = plan.status === "saved";
   const shareLabel = saved
     ? trip.groupId
@@ -346,7 +352,7 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
               <ol className="stops">
                 {d.stops.map(({ stop, index }, at) => (
                   <StopCard
-                    key={index}
+                    key={keyOf(d.stops, at)}
                     id={`stop-${index}`}
                     stop={stop}
                     number={index + 1}
@@ -371,40 +377,41 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
               </ol>
               {d.stops.length === 0 && (
                 <p className="day-empty muted">
-                  Chưa có điểm dừng nào. Kéo một địa điểm vào đây, hoặc thêm ở bên dưới.
+                  Chưa có điểm dừng nào. Kéo một địa điểm vào đây, hoặc thêm ở mục Thêm điểm dừng.
                 </p>
               )}
             </div>
           ))}
         </div>
-        <div className="panel add-stop">
-          <h2>Thêm điểm dừng</h2>
-          <label className="field">
-            <span>Ngày</span>
-            <select value={addDate} onChange={(e) => setAddDate(e.target.value)}>
-              {trip.dates.map((d) => (
-                <option key={d} value={d}>
-                  {dateLabel(d)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <PlacePicker
-            places={places}
-            label="Địa điểm"
-            candidatesOnly
-            draggable
-            onPick={(p) => onAdd(p)}
-          />
+        <div className="editor-side">
+          <SpendingPanel spending={plan.spending} name={nameOf} grouped={trip.groupId !== null} />
+          {dirty && (
+            <p className="muted small">
+              Số tiền hiển thị là của bản đã lưu gần nhất, chưa gồm thay đổi.
+            </p>
+          )}
+          <div className="panel add-stop">
+            <h2>Thêm điểm dừng</h2>
+            <label className="field">
+              <span>Ngày</span>
+              <select value={addDate} onChange={(e) => setAddDate(e.target.value)}>
+                {trip.dates.map((d) => (
+                  <option key={d} value={d}>
+                    {dateLabel(d)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <PlacePicker
+              places={places}
+              label="Địa điểm"
+              candidatesOnly
+              draggable
+              onPick={(p) => onAdd(p)}
+            />
+          </div>
         </div>
       </fieldset>
-
-      <SpendingPanel spending={plan.spending} name={nameOf} grouped={trip.groupId !== null} />
-      {dirty && (
-        <p className="muted small">
-          Số tiền hiển thị là của bản đã lưu gần nhất, chưa gồm thay đổi.
-        </p>
-      )}
 
       <div ref={rejectedRef}>
         <Violations list={rejected} title="Chưa thể chia sẻ vì lịch trình còn vi phạm" />
@@ -421,6 +428,13 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
       )}
       {conflict === null && (
         <div className="action-bar">
+          <p
+            className="summary"
+            data-over={plan.spending.totalVnd > plan.spending.budgetVnd || undefined}
+          >
+            Tổng <strong>{formatVnd(plan.spending.totalVnd)}</strong> /{" "}
+            {formatVnd(plan.spending.budgetVnd)}
+          </p>
           {plan.violations.length > 0 && (
             <p className="small status-error">
               Còn {plan.violations.length} vi phạm; máy chủ sẽ từ chối khi chia sẻ.

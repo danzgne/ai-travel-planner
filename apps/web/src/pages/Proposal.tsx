@@ -193,7 +193,7 @@ export function Proposal() {
                   ) : (
                     <>
                       <span className="slot">{SLOTS[p.slot] ?? p.slot}</span> · Điểm{" "}
-                      <strong>{p.score}</strong>
+                      <strong>{p.score.toLocaleString("vi-VN")}</strong>
                     </>
                   )}
                 </p>

@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import { api, messageOf, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
+import { formatDateTime } from "../labels.ts";
 import type { MyPlaces, Reviews } from "../types.ts";
 import { useApi } from "../useApi.ts";
 import { useToast } from "./Toast.tsx";
@@ -79,8 +80,7 @@ export function PlaceVisits({ placeId }: { placeId: string }) {
       )}
       {visit && (
         <p className="muted small">
-          Bạn đã check-in {visit.count} lần, gần nhất{" "}
-          {new Date(visit.lastAt).toLocaleString("vi-VN")}.
+          Bạn đã check-in {visit.count} lần, gần nhất {formatDateTime(visit.lastAt)}.
         </p>
       )}
       {user &&
