@@ -4,6 +4,8 @@ import { Postmark } from "../components/Postal.tsx";
 interface Props {
   title?: string;
   message?: string;
+  /** What the empty stamp slot says. */
+  stamp?: string;
   backTo?: string;
   backLabel?: string;
 }
@@ -11,6 +13,7 @@ interface Props {
 export function NotFound({
   title = "Không tìm thấy trang",
   message = "Có thể đường dẫn bị gõ sai, hoặc trang đã được chuyển đi.",
+  stamp = "Thiếu tem",
   backTo = "/",
   backLabel = "← Quay lại tìm địa điểm",
 }: Props) {
@@ -19,7 +22,7 @@ export function NotFound({
       <title>{`${title} · AI Travel Planner`}</title>
       <div className="write-postage" aria-hidden="true">
         <Postmark />
-        <span className="stamp-slot">Thiếu tem</span>
+        <span className="stamp-slot">{stamp}</span>
       </div>
       <h1>{title}</h1>
       <p className="muted">{message}</p>

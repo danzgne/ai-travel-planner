@@ -1,35 +1,54 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useParams } from "react-router";
-import { ApiError, api, problemSlug, messageOf } from "../api.ts";
+import { Navigate, useParams } from "react-router";
+import { api, problemSlug, messageOf } from "../api.ts";
+import { ErrorState, Loading } from "../components/States.tsx";
 import type { Group } from "./Groups.tsx";
+import { NotFound } from "./NotFound.tsx";
 
 export function AcceptInvite() {
   const { token = "" } = useParams();
   const [groupId, setGroupId] = useState("");
-  const [error, setError] = useState("");
-  const started = useRef(false);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
 
   useEffect(() => {
-    if (started.current) return; // StrictMode runs effects twice
-    started.current = true;
+    if (started.current === attempt) return; // StrictMode runs effects twice
+    started.current = attempt;
     api<Group>(`/invites/${encodeURIComponent(token)}/accept`, { method: "POST" }).then(
       (g) => setGroupId(g.id),
-      (e: unknown) =>
-        setError(
-          problemSlug(e) === "not-found" && e instanceof ApiError
-            ? "Link mời đã hết hạn hoặc không tồn tại."
-            : messageOf(e),
-        ),
+      (e: unknown) => setError(e),
     );
-  }, [token]);
+  }, [token, attempt]);
 
   if (groupId) return <Navigate to={`/groups/${groupId}`} replace state={{ joined: true }} />;
-  if (error)
+  if (error && problemSlug(error) === "not-found")
     return (
-      <div className="status">
-        <h1 className="status-error">{error}</h1>
-        <Link to="/groups">← Các nhóm của bạn</Link>
-      </div>
+      <NotFound
+        title="Lời mời không còn dùng được"
+        message="Link mời đã hết hạn hoặc không tồn tại. Hãy nhờ người mời gửi lại một link mới."
+        stamp="Hết hạn"
+        backTo="/groups"
+        backLabel="← Các nhóm của bạn"
+      />
     );
-  return <p className="status">Đang tham gia nhóm…</p>;
+  return (
+    <section className="not-found">
+      <title>Lời mời vào nhóm · AI Travel Planner</title>
+      <h1>Lời mời vào nhóm</h1>
+      {error ? (
+        <ErrorState
+          message={messageOf(error)}
+          onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+          backTo="/groups"
+          backLabel="← Các nhóm của bạn"
+        />
+      ) : (
+        <Loading label="Đang mở thư mời…" />
+      )}
+    </section>
+  );
 }
