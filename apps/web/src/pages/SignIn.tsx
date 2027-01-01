@@ -4,6 +4,7 @@ import { messageOf, problemSlug, sendJson, str } from "../api.ts";
 import { safeNext, saveSession, signOut, useUser, type User } from "../auth.ts";
 import { useBusy } from "../busy.ts";
 import { useConfirm } from "../components/ConfirmDialog.tsx";
+import { Postmark } from "../components/Postal.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { imageSrc } from "../images.ts";
 
@@ -23,12 +24,6 @@ function Postcard({
   intro: string;
   children: ReactNode;
 }) {
-  const today = new Date().toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "Asia/Ho_Chi_Minh",
-  });
   return (
     <section className="postcard-page">
       <title>{`${title} · AI Travel Planner`}</title>
@@ -49,20 +44,7 @@ function Postcard({
               <div className="stamp">
                 <img src={imageSrc(STAMP, 330) ?? undefined} alt="" />
               </div>
-              <svg className="postmark" viewBox="0 0 150 90">
-                <path id="postmark-arc" d="M 14 45 a 31 31 0 0 1 62 0" />
-                <circle cx="45" cy="45" r="42" />
-                <circle cx="45" cy="45" r="26" />
-                <path d="M 88 28 q 8 -7 16 0 t 16 0 t 16 0 M 90 40 q 8 -7 16 0 t 16 0 t 16 0 M 90 52 q 8 -7 16 0 t 16 0 t 16 0 M 88 64 q 8 -7 16 0 t 16 0 t 16 0" />
-                <text>
-                  <textPath href="#postmark-arc" startOffset="50%">
-                    SÀI GÒN
-                  </textPath>
-                </text>
-                <text x="45" y="48">
-                  {today}
-                </text>
-              </svg>
+              <Postmark />
             </div>
           </div>
           {children}

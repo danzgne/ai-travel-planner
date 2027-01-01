@@ -2473,15 +2473,26 @@ section > .lede {
     radial-gradient(2.5px, transparent 96%, #000) -4px -4px / 8px 8px,
     linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat;
 }
-.stamp img {
+.stamp img,
+.stamp-letter {
   width: 72px;
   height: 88px;
   object-fit: cover;
 }
-.postmark {
+.stamp-letter {
+  display: grid;
+  place-items: center;
+  font: 700 2.5rem var(--font-display);
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.postage .postmark {
   position: absolute;
   top: 2.75rem;
   right: 1.5rem;
+}
+.postmark {
+  flex: none;
   width: 9.5rem;
   fill: none;
   stroke: var(--ink);
@@ -2551,7 +2562,7 @@ section > .lede {
   margin-top: 0.5rem;
 }
 @media (max-width: 1240px) {
-  .postmark {
+  .postage .postmark {
     top: 4rem;
     right: 0;
     width: 6rem;
@@ -2850,5 +2861,208 @@ section > .lede {
 @media (max-width: 480px) {
   .trip-pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- posts, places, groups and companions: the same post office ---- */
+.postal-page > h1 {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+}
+.postal-page > .lede {
+  max-width: 44rem;
+  margin-top: 0.5rem;
+}
+.postal-page > .tabs {
+  margin-top: 1rem;
+}
+.stamp-slot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 88px;
+  height: 104px;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  border: 2px dashed #c4b697;
+  border-radius: 4px;
+}
+.seal {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font: 700 1rem var(--font-display);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+
+/* writing a post: the message on one side, the stamp and the address on the other */
+.write-card,
+.post {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.write-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  padding: 1.75rem 0;
+}
+.write-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0 1.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.write-text textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 12rem;
+  padding: 0;
+  font: 400 1.05rem / 2rem var(--font-body);
+  color: var(--ink);
+  resize: vertical;
+  background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), var(--line) 0 2rem) local;
+  border: 0;
+  border-radius: 0;
+}
+.write-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1.75rem;
+  border-left: 1px solid var(--line);
+}
+.write-side .field select,
+.write-side .field input {
+  width: 100%;
+}
+.write-side .picked {
+  margin: 0;
+}
+.write-side .btn-primary {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.write-postage {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.write-postage .postmark {
+  order: -1;
+  z-index: 1;
+  margin-right: -1.4rem;
+}
+.posts {
+  display: grid;
+  gap: 1.5rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.post {
+  padding: 0.75rem;
+}
+.post[data-photo] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+}
+.post-photo {
+  position: relative;
+  display: block;
+  min-height: 17rem;
+  overflow: hidden;
+  background: var(--paper-deep);
+  border-radius: 0.5rem;
+}
+.post-photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-photo span {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--card);
+  border-radius: 999px;
+}
+.post-back {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.75rem 1rem 0.25rem 1.5rem;
+  overflow-wrap: anywhere;
+}
+.post-back p {
+  margin: 0;
+}
+.post-head {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.post-head .postmark {
+  width: 7.5rem;
+}
+.post-author {
+  font: 700 1.2rem var(--font-display);
+}
+.post-back .post-text {
+  max-width: 42rem;
+  margin: 0.75rem 0 1.25rem;
+  font-size: 1.1rem;
+}
+.post-back .post-actions {
+  margin-top: auto;
+}
+@media (max-width: 860px) {
+  .side-page,
+  .pair-page,
+  .post[data-photo],
+  .write-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .write-card {
+    gap: 1.25rem;
+    padding: 1.25rem 0;
+  }
+  .write-text,
+  .write-side {
+    padding: 0 1.25rem;
+  }
+  .write-side {
+    border-left: 0;
+  }
+  .write-text textarea {
+    min-height: 8rem;
+  }
+  .post-photo {
+    min-height: 12rem;
+  }
+  .post-back {
+    padding: 0.75rem 0.5rem 0.25rem;
+  }
+}
+@media (max-width: 480px) {
+  .album .postmark {
+    top: 3.75rem;
+    right: -0.9rem;
+    width: 6rem;
   }
 }
