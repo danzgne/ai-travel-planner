@@ -166,73 +166,84 @@ export function Proposal() {
         </p>
       )}
 
-      {sections.map(([slot, title, places]) => (
-        <div key={slot} className="picks">
-          <h2>
-            {title} <span className="muted small">{places.length} nơi</span>
-          </h2>
-          <ul>
-            {places.map((p) => {
-              const info = byId.get(p.place);
-              const c = choiceOf(p.place);
-              const name = info?.name ?? p.place;
-              return (
-                <li
-                  key={p.place}
-                  className="pick"
-                  data-choice={c}
-                  data-bad={bad.includes(p.place) || undefined}
-                >
-                  <div className="pick-photo">
-                    <StampArt place={info} width={500} />
-                    {/* a fallback has no score or reason from the model */}
-                    {!isFallback(p) && (
-                      <p className="pick-score">
-                        <span className="visually-hidden">Điểm hợp </span>
-                        <strong>{p.score.toLocaleString("vi-VN")}</strong>
-                        <span>/10</span>
-                      </p>
-                    )}
-                  </div>
-                  <div className="pick-body">
-                    <h3>
-                      <Link to={`/places/${p.place}`} target="_blank" rel="noopener">
-                        {name}
-                        <span className="visually-hidden"> (mở trong tab mới)</span>
-                      </Link>
-                    </h3>
-                    {info && (
-                      <p className="muted small">
-                        {categoryLabel(info.category)} · {info.district}
-                      </p>
-                    )}
-                    {!isFallback(p) && <p>{p.reason}</p>}
-                    {bad.includes(p.place) && (
-                      <p role="alert" className="status-error small">
-                        Không xếp được địa điểm đã ghim này vào lịch.
-                      </p>
-                    )}
-                    <div className="toggle" role="group" aria-label={`Lựa chọn cho ${name}`}>
-                      {CHOICES.map(([value, label]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={c === value}
-                          data-kind={value}
-                          disabled={locked}
-                          onClick={() => choose(p.place, value)}
-                        >
-                          {label}
-                        </button>
-                      ))}
+      {busy ? (
+        <AgentProgress
+          label="Trợ lý đang xếp lịch"
+          note="Những nơi bạn giữ lại đang được xếp theo giờ mở cửa và đường đi"
+          places={proposal.places.flatMap((p) => {
+            const info = byId.get(p.place);
+            return info && choiceOf(p.place) !== "remove" ? [info] : [];
+          })}
+        />
+      ) : (
+        sections.map(([slot, title, places]) => (
+          <div key={slot} className="picks">
+            <h2>
+              {title} <span className="muted small">{places.length} nơi</span>
+            </h2>
+            <ul>
+              {places.map((p) => {
+                const info = byId.get(p.place);
+                const c = choiceOf(p.place);
+                const name = info?.name ?? p.place;
+                return (
+                  <li
+                    key={p.place}
+                    className="pick"
+                    data-choice={c}
+                    data-bad={bad.includes(p.place) || undefined}
+                  >
+                    <div className="pick-photo">
+                      <StampArt place={info} width={500} />
+                      {/* a fallback has no score or reason from the model */}
+                      {!isFallback(p) && (
+                        <p className="pick-score">
+                          <span className="visually-hidden">Điểm hợp </span>
+                          <strong>{p.score.toLocaleString("vi-VN")}</strong>
+                          <span>/10</span>
+                        </p>
+                      )}
                     </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+                    <div className="pick-body">
+                      <h3>
+                        <Link to={`/places/${p.place}`} target="_blank" rel="noopener">
+                          {name}
+                          <span className="visually-hidden"> (mở trong tab mới)</span>
+                        </Link>
+                      </h3>
+                      {info && (
+                        <p className="muted small">
+                          {categoryLabel(info.category)} · {info.district}
+                        </p>
+                      )}
+                      {!isFallback(p) && <p>{p.reason}</p>}
+                      {bad.includes(p.place) && (
+                        <p role="alert" className="status-error small">
+                          Không xếp được địa điểm đã ghim này vào lịch.
+                        </p>
+                      )}
+                      <div className="toggle" role="group" aria-label={`Lựa chọn cho ${name}`}>
+                        {CHOICES.map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={c === value}
+                            data-kind={value}
+                            disabled={locked}
+                            onClick={() => choose(p.place, value)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
+      )}
 
       {error && (
         <p role="alert" className="status-error">
@@ -242,7 +253,6 @@ export function Proposal() {
       <p className="muted small">
         Địa điểm đã ghim chắc chắn có trong lịch; địa điểm đã bỏ sẽ không xuất hiện.
       </p>
-      {busy && <AgentProgress label="Trợ lý đang xếp lịch…" />}
       <div className="action-bar">
         <button
           type="button"

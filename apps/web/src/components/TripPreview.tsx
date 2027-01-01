@@ -6,8 +6,7 @@ import { TILE, worldX, worldY } from "./VisitMap.tsx";
 
 const ZOOM = 14;
 const RADIUS_M = 1000;
-// The widest and tallest the map gets on screen; tiles outside the frame are clipped.
-const WIDTH = 900;
+// The tallest the map gets on screen; tiles outside the frame are clipped.
 const HEIGHT = 320;
 const GROUP_LABELS = {
   culture: "văn hoá",
@@ -24,8 +23,17 @@ const range = (from: number, to: number) => {
   return Array.from({ length: Math.floor(to / TILE) - first + 1 }, (_, i) => first + i);
 };
 
+interface StartMapProps {
+  start: PlaceSummary | null;
+  places: PlaceSummary[];
+  /** The widest the map gets on screen. */
+  width?: number;
+  /** Ids of the places to point out. Given these, the map leaves out the stamp of the start. */
+  marked?: string[];
+}
+
 /** The streets around the starting point, with the places a plan may use as dots. */
-function StartMap({ start, places }: { start: PlaceSummary | null; places: PlaceSummary[] }) {
+export function StartMap({ start, places, width = 900, marked }: StartMapProps) {
   const { lat, lon } = start ?? CITY_CENTER;
   const cx = worldX(lon, ZOOM);
   const cy = worldY(lat, ZOOM);
@@ -34,11 +42,11 @@ function StartMap({ start, places }: { start: PlaceSummary | null; places: Place
     top: `calc(50% + ${y - cy}px)`,
   });
   const ring = (2 * RADIUS_M) / metersPerPx(lat);
-  const photo = start?.image ? imageSrc(start.image.page, 330) : null;
+  const photo = !marked && start?.image ? imageSrc(start.image.page, 330) : null;
   return (
     <div className="trip-map">
       <div aria-hidden="true">
-        {range(cx - WIDTH / 2, cx + WIDTH / 2).flatMap((x) =>
+        {range(cx - width / 2, cx + width / 2).flatMap((x) =>
           range(cy - HEIGHT / 2, cy + HEIGHT / 2).map((y) => (
             <img
               key={`${x}/${y}`}
@@ -54,6 +62,7 @@ function StartMap({ start, places }: { start: PlaceSummary | null; places: Place
           <span
             key={p.id}
             className="trip-map-dot"
+            data-marked={marked?.includes(p.id) || undefined}
             style={{
               ...at(worldX(p.lon, ZOOM), worldY(p.lat, ZOOM)),
               background: `var(--g-${categoryGroup(p.category)})`,

@@ -3872,3 +3872,127 @@ section > .lede {
     align-items: flex-start;
   }
 }
+
+/* ---- waiting for the agent ---- */
+.trip-slip > .form[hidden] {
+  display: none;
+}
+.trip-slip[data-waiting] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.agent-wait {
+  min-width: 0;
+  padding: 0.75rem;
+}
+.agent-wait:focus {
+  outline: 0;
+}
+.postal-page > .agent-wait {
+  margin-top: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.agent-wait .trip-map {
+  height: clamp(12rem, 34vh, 18rem);
+}
+.trip-map-dot[data-marked] {
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-width: 3px;
+  box-shadow: 0 2px 6px rgb(29 38 33 / 45%);
+  transition:
+    width 400ms var(--ease),
+    height 400ms var(--ease);
+}
+.agent-wait-body {
+  padding: 1.25rem;
+}
+.agent-wait-head {
+  display: flex;
+  gap: 1rem 2rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.agent-wait-head h2 {
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.9rem);
+}
+.agent-wait-head p {
+  margin: 0.35rem 0 0;
+}
+.agent-wait-head .agent-wait-time {
+  flex: none;
+  margin: 0;
+  text-align: right;
+}
+.agent-wait-time strong {
+  font: 700 2.25rem / 1 var(--font-display);
+  font-variant-numeric: lining-nums tabular-nums; /* the shorthand resets it */
+}
+.agent-wait-time span {
+  display: block;
+}
+.agent-wait .trip-hours-bar {
+  margin-top: 1rem;
+}
+.agent-wait .trip-hours-bar span {
+  transition: width 1s linear;
+}
+.agent-stamps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-stamps li {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.agent-stamps .stamp,
+.agent-stamps .stamp-slot {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+.agent-stamps .stamp {
+  animation: stamp-in 500ms var(--ease);
+}
+.agent-stamps .stamp img,
+.agent-stamps .stamp-letter,
+.agent-stamps .stamp-slot {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.agent-stamps li > span:last-child:not(.stamp-slot) {
+  display: -webkit-box;
+  min-height: 2.7em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-4deg);
+  }
+}
+@media (max-width: 640px) {
+  .agent-wait-body {
+    padding: 1rem 0.5rem 0.5rem;
+  }
+  .agent-stamps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-stamps .stamp {
+    animation: none;
+  }
+}

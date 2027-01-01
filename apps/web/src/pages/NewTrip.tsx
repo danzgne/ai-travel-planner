@@ -8,6 +8,7 @@ import { AgentProgress } from "../components/AgentProgress.tsx";
 import { PlacePicker } from "../components/PlacePicker.tsx";
 import { Stepper } from "../components/Stepper.tsx";
 import { TripPreview } from "../components/TripPreview.tsx";
+import { imageSrc } from "../images.ts";
 import { isVndInput } from "../labels.ts";
 import { usePlaces, type PlaceSummary } from "../places.ts";
 import { useApi } from "../useApi.ts";
@@ -17,6 +18,15 @@ import type { Group } from "./Groups.tsx";
 const MAX_DATES = 7;
 // The server checks dates against Ho Chi Minh City time, so does the form.
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+
+// The closest places with a photo, for the stamps of the waiting screen.
+const nearby = (start: PlaceSummary, places: PlaceSummary[]) => {
+  const distance = (p: PlaceSummary) => Math.hypot(p.lat - start.lat, p.lon - start.lon);
+  return places
+    .filter((p) => p.candidate && p.image && imageSrc(p.image.page, 1) && p.id !== start.id)
+    .sort((a, b) => distance(a) - distance(b))
+    .slice(0, 30);
+};
 
 export function NewTrip() {
   const navigate = useNavigate();
@@ -65,6 +75,7 @@ export function NewTrip() {
 
   const setDate = (i: number, v: string) => setDates((d) => d.map((x, j) => (j === i ? v : x)));
   const hoursOk = from < to;
+  const waiting = busy && !manual && start !== null;
 
   const onSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -110,8 +121,8 @@ export function NewTrip() {
         Điền phiếu chuyến đi rồi nhờ trợ lý đề xuất địa điểm để bạn chọn, hoặc tự lập với cùng dữ
         liệu và cùng bộ kiểm tra.
       </p>
-      <div className="trip-slip">
-        <form className="form" onSubmit={onSubmit} aria-busy={busy}>
+      <div className="trip-slip" data-waiting={waiting || undefined}>
+        <form className="form" onSubmit={onSubmit} aria-busy={busy} hidden={waiting}>
           <fieldset className="plain-set" disabled={busy}>
             <div>
               <PlacePicker places={places} label="Điểm xuất phát" onPick={setStart} />
@@ -236,7 +247,6 @@ export function NewTrip() {
             )}
           </fieldset>
 
-          {busy && !manual && <AgentProgress label="Trợ lý đang chọn địa điểm… (tối đa 90 giây)" />}
           {error && (
             <p role="alert" className="status-error">
               {error}
@@ -244,22 +254,32 @@ export function NewTrip() {
           )}
           <div className="action-row">
             <button type="submit" value="agent" className="btn-primary" disabled={busy}>
-              {busy && !manual ? "Đang lập đề xuất…" : "Nhờ trợ lý đề xuất"}
+              Nhờ trợ lý đề xuất
             </button>
             <button type="submit" value="manual" className="btn-ghost-solid" disabled={busy}>
               Tự lập lịch
             </button>
           </div>
         </form>
-        <TripPreview
-          start={start}
-          places={places}
-          dates={dates}
-          from={from}
-          to={to}
-          budgetVnd={who ? (group?.totalVnd ?? null) : own}
-          groupName={group?.name}
-        />
+        {waiting ? (
+          <AgentProgress
+            label="Trợ lý đang chọn địa điểm"
+            note={`Trong lúc chờ, đây là vài nơi gần ${start.name}`}
+            places={nearby(start, places)}
+            start={start}
+            limit={90}
+          />
+        ) : (
+          <TripPreview
+            start={start}
+            places={places}
+            dates={dates}
+            from={from}
+            to={to}
+            budgetVnd={who ? (group?.totalVnd ?? null) : own}
+            groupName={group?.name}
+          />
+        )}
       </div>
       {recent.length > 0 && (
         <nav className="trip-recent" aria-labelledby="recent-heading">
