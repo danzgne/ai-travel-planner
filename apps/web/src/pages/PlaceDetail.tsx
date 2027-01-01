@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { api, messageOf, problemSlug } from "../api.ts";
 import { useUser } from "../auth.ts";
+import { Postmark } from "../components/Postal.tsx";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { PlaceVisits } from "../components/PlaceVisits.tsx";
+import { TileMap } from "../components/VisitMap.tsx";
 import { imageSrc } from "../images.ts";
 import { DAYS, DAY_LABELS, KIND_LABELS, categoryGroup, formatVnd, hcmNow } from "../labels.ts";
 import { isOpenAt, type Hours } from "../places.ts";
@@ -129,7 +131,6 @@ function PlaceView({ place: p, backTo }: ViewProps) {
   const open = p.hours ? isOpenAt(p.hours, now.day, now.time) : null;
   const [lightbox, setLightbox] = useState<number | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const bbox = [p.lon - 0.005, p.lat - 0.003, p.lon + 0.005, p.lat + 0.003].join(",");
   // ponytail: only Commons photos can be shown; data/ ships no local image files.
   const [cover, ...rest] = p.images.filter((img) => imageSrc(img.page, 800) !== null);
   const coverSrc = cover ? imageSrc(cover.page, 1600) : null;
@@ -157,9 +158,25 @@ function PlaceView({ place: p, backTo }: ViewProps) {
         ← Tất cả địa điểm
       </Link>
 
-      <header className={coverSrc ? "place-hero has-cover" : "place-hero"}>
-        {coverSrc && <img src={coverSrc} alt="" width={1600} height={900} />}
-        <div className="place-hero-text">
+      <header className="place-card">
+        <div className="place-photo">
+          <div className="stamp">
+            {coverSrc ? (
+              <img src={coverSrc} alt="" width={1600} height={1067} />
+            ) : (
+              <span className="stamp-letter" aria-hidden="true">
+                {p.name.charAt(0)}
+              </span>
+            )}
+          </div>
+          <Postmark />
+          {cover && (
+            <p className="cover-credit">
+              Ảnh bìa: <CreditLine img={cover} />
+            </p>
+          )}
+        </div>
+        <div className="place-card-text">
           <p className="eyebrow">
             {p.categoryVi} · {p.district}
           </p>
@@ -170,13 +187,20 @@ function PlaceView({ place: p, backTo }: ViewProps) {
               {open ? "Đang mở cửa" : "Đang đóng cửa"}
             </p>
           )}
+          <p className="address">
+            <span>Địa chỉ</span>
+            {p.address}
+          </p>
+          {user && (
+            <Link
+              to={`/trips/new?start=${encodeURIComponent(p.id)}`}
+              className="btn-primary btn-link-block"
+            >
+              Lập lịch xuất phát từ đây
+            </Link>
+          )}
         </div>
       </header>
-      {cover && (
-        <p className="cover-credit">
-          Ảnh bìa: <CreditLine img={cover} />
-        </p>
-      )}
 
       <div className="place-grid">
         <div className="place-main">
@@ -184,10 +208,6 @@ function PlaceView({ place: p, backTo }: ViewProps) {
             <p className="badge">Chỉ để tham khảo, địa điểm này không đưa vào lịch trình.</p>
           )}
           <p className="description">{p.description}</p>
-          <p className="address">
-            <span>Địa chỉ</span>
-            {p.address}
-          </p>
 
           <section aria-labelledby="menu-heading">
             <h2 id="menu-heading">Thực đơn & vé</h2>
@@ -225,13 +245,15 @@ function PlaceView({ place: p, backTo }: ViewProps) {
                         aria-label={`Xem ảnh ${i + 1} của ${p.name}`}
                         onClick={() => setLightbox(i)}
                       >
-                        <img
-                          src={src ?? undefined}
-                          alt={p.name}
-                          width={800}
-                          height={533}
-                          loading="lazy"
-                        />
+                        <span className="stamp">
+                          <img
+                            src={src ?? undefined}
+                            alt={p.name}
+                            width={800}
+                            height={533}
+                            loading="lazy"
+                          />
+                        </span>
                       </button>
                       <figcaption>
                         <CreditLine img={img} />
@@ -247,14 +269,6 @@ function PlaceView({ place: p, backTo }: ViewProps) {
         </div>
 
         <aside className="place-aside">
-          {user && (
-            <Link
-              to={`/trips/new?start=${encodeURIComponent(p.id)}`}
-              className="btn-primary btn-link-block"
-            >
-              Lập lịch xuất phát từ đây
-            </Link>
-          )}
           <section className="panel" aria-labelledby="hours-heading">
             <h2 id="hours-heading">Giờ mở cửa</h2>
             <Hours place={p} today={now.day} />
@@ -262,18 +276,19 @@ function PlaceView({ place: p, backTo }: ViewProps) {
           </section>
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Bản đồ</h2>
-            <iframe
-              title={`Bản đồ ${p.name}`}
-              className="map"
-              loading="lazy"
-              src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${p.lat},${p.lon}`}
-            />
-            <a
-              className="small"
-              href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}`}
+            <TileMap
+              points={[p]}
+              width={320}
+              height={260}
+              pin={(at, style) => <span key={at.id} className="route-start" style={style} />}
             >
-              Mở bản đồ lớn →
-            </a>
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}`}
+              >
+                Mở bản đồ lớn →
+              </a>
+              <br />
+            </TileMap>
           </section>
         </aside>
       </div>

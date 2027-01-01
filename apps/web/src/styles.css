@@ -399,49 +399,6 @@ h2 {
   font-weight: 500;
   text-decoration: none;
 }
-.place-hero {
-  position: relative;
-  border-radius: calc(var(--radius) + 6px);
-  overflow: hidden;
-}
-.place-hero.has-cover {
-  aspect-ratio: 21 / 9;
-  min-height: 18rem;
-  background: var(--paper-deep);
-}
-.place-hero img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.place-hero.has-cover::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(55deg, rgb(16 22 19 / 88%), rgb(16 22 19 / 66%) 32%, transparent 68%);
-}
-.place-hero-text {
-  position: relative;
-  z-index: 1;
-  padding: 0 0 1rem;
-}
-.has-cover .place-hero-text {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: clamp(1.25rem, 3vw, 2.25rem);
-  color: #fff;
-}
-.has-cover .eyebrow {
-  color: #f0d9a8;
-}
-.place-hero h1 {
-  font-size: clamp(2rem, 1.2rem + 3.2vw, 3.5rem);
-  max-width: 20ch;
-}
 .name-en {
   margin: 0.4rem 0 0;
   font-style: italic;
@@ -590,15 +547,6 @@ h2 {
 .closed {
   color: var(--warn);
 }
-.map {
-  display: block;
-  width: 100%;
-  height: 16rem;
-  margin-bottom: 0.6rem;
-  border: 0;
-  border-radius: 10px;
-  background: var(--paper-deep);
-}
 
 /* ---- responsive ---- */
 @media (max-width: 900px) {
@@ -628,17 +576,6 @@ h2 {
   }
   .gallery {
     grid-template-columns: 1fr;
-  }
-  .place-hero.has-cover {
-    aspect-ratio: 4 / 5;
-  }
-  .place-hero.has-cover::after {
-    background: linear-gradient(
-      0deg,
-      rgb(16 22 19 / 90%),
-      rgb(16 22 19 / 66%) 45%,
-      transparent 75%
-    );
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2347,7 +2284,7 @@ section > .lede {
   background: var(--paper-deep);
   /* 8px tiles punch half holes along the edge; the second layer fills the middle back in */
   mask:
-    radial-gradient(2.5px, transparent 96%, #000) -4px -4px / 8px 8px,
+    radial-gradient(2.5px, transparent 96%, #000) -4px -4px / 8px 8px round,
     linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat;
 }
 .stamp img,
@@ -3870,6 +3807,159 @@ section > .lede {
   .passport-save {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* ---- place page: a postcard of the place ---- */
+.place-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: center;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.place-photo {
+  position: relative;
+}
+.place-photo .stamp {
+  padding: 12px;
+}
+.place-photo .stamp img,
+.place-photo .stamp-letter {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+.place-photo .stamp-letter {
+  font-size: 9rem;
+  background: var(--group);
+}
+.place-photo .postmark {
+  position: absolute;
+  top: 1.25rem;
+  right: -3.5rem;
+  width: 10rem;
+  opacity: 1;
+}
+.place-photo .postmark circle:first-of-type {
+  fill: rgb(255 252 246 / 85%);
+}
+.place-card-text {
+  min-width: 0;
+  padding-right: 0.5rem;
+}
+.place-card-text .eyebrow {
+  color: var(--group);
+}
+.place-card-text h1 {
+  font-size: clamp(1.9rem, 1.2rem + 2vw, 2.75rem);
+  overflow-wrap: break-word;
+}
+.place-card-text .open-chip {
+  background: var(--paper);
+}
+.gallery .stamp {
+  display: block;
+}
+.gallery .stamp img {
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+.panel .visit-map {
+  margin: 0;
+}
+.panel .visit-map-view > img {
+  filter: sepia(0.25) saturate(0.8);
+}
+.panel .visit-map figcaption {
+  margin-top: 0.6rem;
+}
+/* five stars, each a real radio button */
+.star-pick {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.star-pick legend {
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.star-pick label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.35rem;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--line);
+}
+.star-pick label:has(input:checked),
+.star-pick label:has(~ label input:checked) {
+  color: var(--g-food);
+}
+.star-pick label:has(input:focus-visible) {
+  outline: 3px solid #e08a1e;
+  border-radius: 4px;
+}
+.star-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.place-main .write-card {
+  margin-top: 1.25rem;
+}
+.place-main .write-text textarea {
+  min-height: 8rem;
+}
+.review-sum {
+  margin: 1.75rem 0 0;
+}
+.review-sum strong {
+  font: 700 2.5rem / 1 var(--font-display);
+  font-variant-numeric: lining-nums; /* the shorthand resets it */
+}
+.reviews {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.reviews li {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.reviews .seal {
+  flex: none;
+}
+.reviews p {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .place-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .place-photo .postmark {
+    top: 0.75rem;
+    right: -0.75rem;
+    width: 7.5rem;
   }
 }
 
