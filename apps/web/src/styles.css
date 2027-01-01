@@ -2930,25 +2930,28 @@ section > .lede {
 }
 .envelopes {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
   gap: 1.25rem;
-  margin: 0;
+  margin: 1.75rem 0 0;
   padding: 0;
   list-style: none;
 }
 .envelopes a {
   display: block;
+  height: 100%;
   color: inherit;
   text-decoration: none;
   border-radius: 0.75rem;
 }
+.envelopes .envelope,
+.envelopes .envelope-body {
+  height: 100%;
+}
+.envelopes .envelope-foot {
+  margin-top: auto;
+}
 .envelopes a:hover .envelope-head strong {
   text-decoration: underline;
-}
-.envelope-preview {
-  margin-bottom: 1.25rem;
-}
-.envelope-preview > p {
-  margin: 0 0 0.75rem;
 }
 .envelope {
   display: block;
@@ -3010,6 +3013,85 @@ section > .lede {
 }
 .seals .seal + .seal {
   margin-left: -0.6rem;
+}
+
+/* the envelope of a new group is its own form */
+.envelope-new {
+  margin-top: 1.75rem;
+}
+.envelope-new .envelope-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 0;
+  padding: 2rem 0;
+}
+.envelope-write,
+.envelope-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 0 2.25rem;
+}
+.envelope-write h2 {
+  font-size: 1.35rem;
+}
+.envelope-write .btn-primary {
+  align-self: flex-start;
+}
+.envelope-write p {
+  margin: 0;
+}
+.envelope-side {
+  justify-content: space-between;
+  border-left: 1px solid var(--line);
+}
+.envelope-new .stamp-letter {
+  width: 72px;
+  height: 88px;
+  font-size: 2.75rem;
+}
+/* an answer written on a line, not in a box */
+.line-field input {
+  height: 3.25rem;
+  padding: 0;
+  font: 700 1.75rem var(--font-display);
+  font-variant-numeric: lining-nums;
+  appearance: textfield;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  border-radius: 0;
+}
+.line-field input::-webkit-inner-spin-button {
+  display: none;
+}
+.line-field input::placeholder {
+  font: 400 1.15rem var(--font-body);
+  color: #757060;
+}
+.line-field input:focus-visible {
+  background: none;
+  border-color: var(--accent);
+  outline: 0;
+}
+.seats h3 {
+  margin: 0 0 0.6rem;
+  font: 600 0.75rem var(--font-body);
+  color: var(--ink-soft);
+}
+.seats p {
+  margin: 0.6rem 0 0;
+}
+.seats .seal,
+.seat {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.3rem;
+}
+.seat {
+  margin-left: 0.5rem;
+  border: 2px dashed #c4b697;
+  border-radius: 50%;
 }
 
 /* companions as name cards */
@@ -3090,6 +3172,7 @@ section > .lede {
   .side-page,
   .pair-page,
   .post[data-photo],
+  .envelope-new .envelope-body,
   .write-card {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3103,6 +3186,22 @@ section > .lede {
   }
   .write-side {
     border-left: 0;
+  }
+  .envelope-new .envelope-body {
+    gap: 1.75rem;
+    padding: 1.5rem 0;
+  }
+  .envelope-write,
+  .envelope-side {
+    padding: 0 1.25rem;
+  }
+  .envelope-side {
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .line-field input {
+    font-size: 1.4rem;
   }
   .write-text textarea {
     min-height: 8rem;

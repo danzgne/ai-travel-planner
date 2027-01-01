@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { api, messageOf, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
-import { Seal } from "../components/Postal.tsx";
+import { Postmark, Seal } from "../components/Postal.tsx";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { MAX_VND, formatVnd, isVndInput } from "../labels.ts";
@@ -22,12 +22,8 @@ export interface Group {
   members: Member[];
 }
 
-/** A group as an airmail envelope. The preview has no total until one is typed. */
-function Envelope({
-  group,
-}: {
-  group: Pick<Group, "name" | "lowestCapVnd" | "members"> & { totalVnd: number | null };
-}) {
+/** A group as an airmail envelope. */
+function Envelope({ group }: { group: Group }) {
   return (
     <span className="envelope">
       <span className="envelope-body">
@@ -49,17 +45,15 @@ function Envelope({
               {group.members.map((m) => m.displayName).join(", ")}
             </span>
           </span>
-          {group.totalVnd !== null && (
-            <span className="envelope-money">
-              <strong>{formatVnd(group.totalVnd)}</strong>
-              <span className="muted small">tổng ngân sách</span>
-              {group.lowestCapVnd !== null && (
-                <span className="muted small">
-                  trần thấp nhất {formatVnd(group.lowestCapVnd)} mỗi người
-                </span>
-              )}
-            </span>
-          )}
+          <span className="envelope-money">
+            <strong>{formatVnd(group.totalVnd)}</strong>
+            <span className="muted small">tổng ngân sách</span>
+            {group.lowestCapVnd !== null && (
+              <span className="muted small">
+                trần thấp nhất {formatVnd(group.lowestCapVnd)} mỗi người
+              </span>
+            )}
+          </span>
         </span>
       </span>
     </span>
@@ -119,82 +113,94 @@ export function Groups() {
       <h1>Nhóm của bạn</h1>
       <p className="lede">Rủ bạn bè đi chung một lịch trình, mỗi người tự đặt mức chi tối đa</p>
       {loadError && <ErrorState message={loadError} onRetry={() => setAttempt((n) => n + 1)} />}
-      <div className="side-page">
-        <div>
-          {!groups && !loadError && <Loading label="Đang tải nhóm…" />}
-          {(groups?.length === 0 || nameText.trim()) && (
-            <div className="envelope-preview">
-              <p className="muted small">
-                {groups?.length === 0
-                  ? "Bạn chưa thuộc nhóm nào. Nhóm đầu tiên sẽ trông như thế này:"
-                  : "Nhóm mới sẽ trông như thế này:"}
-              </p>
-              <Envelope
-                group={{
-                  name: nameText.trim() || "Tên nhóm của bạn",
-                  totalVnd: isVndInput(totalText) ? Number(totalText) : null,
-                  lowestCapVnd: null,
-                  members: user
-                    ? [{ userId: user.id, displayName: user.displayName, capVnd: null }]
-                    : [],
-                }}
+      {!groups && !loadError && <Loading label="Đang tải nhóm…" />}
+      {groups && groups.length > 0 && (
+        <ul className="envelopes">
+          {groups.map((g) => (
+            <li key={g.id}>
+              <Link to={`/groups/${g.id}`}>
+                <Envelope group={g} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* a new group is written straight on its envelope */}
+      <form onSubmit={onCreate} className="envelope envelope-new" aria-busy={busy}>
+        <div className="envelope-body">
+          <div className="envelope-write">
+            <h2>{groups?.length === 0 ? "Tạo nhóm đầu tiên" : "Tạo nhóm mới"}</h2>
+            <label className="field line-field">
+              <span>Tên nhóm</span>
+              <input
+                name="name"
+                required
+                maxLength={80}
+                pattern=".*\S.*"
+                title="Không được để trống"
+                placeholder="Ví dụ: Cuối tuần Sài Gòn"
+                autoComplete="off"
+                value={nameText}
+                onChange={(e) => setNameText(e.target.value)}
               />
+            </label>
+            <label className="field line-field">
+              <span>Tổng ngân sách (₫)</span>
+              <input
+                name="totalVnd"
+                type="number"
+                required
+                min={0}
+                max={MAX_VND}
+                step={1}
+                placeholder="Ví dụ: 4000000"
+                value={totalText}
+                onChange={(e) => setTotalText(e.target.value)}
+                aria-describedby="group-total-preview"
+              />
+              <span id="group-total-preview" className="field-hint">
+                {isVndInput(totalText)
+                  ? `= ${formatVnd(Number(totalText))} cho cả nhóm`
+                  : "Nhập số tiền bằng đồng cho cả nhóm"}
+              </span>
+            </label>
+            {error && (
+              <p role="alert" className="status-error">
+                {error}
+              </p>
+            )}
+            <button type="submit" className="btn-primary" disabled={busy}>
+              Tạo nhóm
+            </button>
+          </div>
+          <div className="envelope-side">
+            <div className="write-postage">
+              {nameText.trim() ? (
+                <span className="stamp" aria-hidden="true">
+                  <span className="stamp-letter">{nameText.trim().charAt(0).toUpperCase()}</span>
+                </span>
+              ) : (
+                <span className="stamp-slot" aria-hidden="true">
+                  Tem nhóm
+                </span>
+              )}
+              <Postmark />
             </div>
-          )}
-          <ul className="envelopes">
-            {groups?.map((g) => (
-              <li key={g.id}>
-                <Link to={`/groups/${g.id}`}>
-                  <Envelope group={g} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+            <div className="seats">
+              <h3>Người đi cùng</h3>
+              <div className="seals" aria-hidden="true">
+                <Seal name={user?.displayName ?? ""} />
+                <span className="seat" />
+                <span className="seat" />
+                <span className="seat" />
+              </div>
+              <p className="muted small">
+                Bạn là người đầu tiên. Tạo xong sẽ có link để gửi cho bạn bè.
+              </p>
+            </div>
+          </div>
         </div>
-        <form onSubmit={onCreate} className="form panel" aria-busy={busy}>
-          <h2>Tạo nhóm mới</h2>
-          <label className="field">
-            <span>Tên nhóm</span>
-            <input
-              name="name"
-              required
-              maxLength={80}
-              pattern=".*\S.*"
-              title="Không được để trống"
-              value={nameText}
-              onChange={(e) => setNameText(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>Tổng ngân sách (₫)</span>
-            <input
-              name="totalVnd"
-              type="number"
-              required
-              min={0}
-              max={MAX_VND}
-              step={1}
-              value={totalText}
-              onChange={(e) => setTotalText(e.target.value)}
-              aria-describedby="group-total-preview"
-            />
-            <span id="group-total-preview" className="field-hint">
-              {isVndInput(totalText)
-                ? `= ${formatVnd(Number(totalText))}`
-                : "Nhập số tiền bằng đồng, ví dụ 4000000."}
-            </span>
-          </label>
-          {error && (
-            <p role="alert" className="status-error">
-              {error}
-            </p>
-          )}
-          <button type="submit" className="btn-primary" disabled={busy}>
-            Tạo nhóm
-          </button>
-          <p className="muted small">Tạo xong, bạn sẽ có link để mời bạn bè.</p>
-        </form>
-      </div>
+      </form>
     </section>
   );
 }
