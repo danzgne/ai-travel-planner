@@ -708,61 +708,6 @@ h2 {
   opacity: 0.6;
   cursor: not-allowed;
 }
-.interests {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-}
-.interests legend {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-  margin-bottom: 0.5rem;
-}
-/* a chip is a real checkbox underneath: the input covers the chip and stays focusable */
-.chip-check {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.6rem;
-  padding: 0 0.9rem;
-  font-size: 0.9rem;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  cursor: pointer;
-  transition:
-    background 150ms,
-    border-color 150ms;
-}
-.chip-check:hover {
-  border-color: #c4b697;
-}
-.chip-check[data-checked] {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.chip-check input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-.chip-check:has(input:focus-visible) {
-  outline: 3px solid #e08a1e;
-  outline-offset: 3px;
-}
-.chip-check:has(input:disabled) {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .field input[aria-invalid="true"] {
   border-color: var(--warn);
 }
@@ -3558,5 +3503,321 @@ section > .lede {
   }
   .trip-card-stamps .stamp:nth-child(n + 4) {
     display: none;
+  }
+}
+
+/* ---- the profile: an open passport ---- */
+.passport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 4px;
+  margin-top: 1.5rem;
+}
+/* each page lies on its own half of the cover */
+.passport-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background: var(--card);
+  border: 12px solid var(--accent);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.passport-page:first-child {
+  padding-right: 3.25rem; /* clear of the rings */
+  border-right-width: 8px;
+}
+.passport-page:last-child {
+  position: relative;
+  padding-left: 3.25rem;
+  border-left-width: 8px;
+}
+/* the binder rings: each goes through a hole in both pages, over the 20px of cover between them */
+.passport-page:last-child::before {
+  content: "";
+  position: absolute;
+  inset: 0.5rem auto 0.5rem -44px;
+  width: 68px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='84'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23a39d8f'/%3E%3Cstop offset='.35' stop-color='%23f7f4ec'/%3E%3Cstop offset='1' stop-color='%238b8578'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='%23123a2f'%3E%3Ccircle cx='9' cy='42' r='6.5'/%3E%3Ccircle cx='59' cy='42' r='6.5'/%3E%3C/g%3E%3Crect x='7' y='40' width='54' height='10' rx='5' fill='%23000' opacity='.16'/%3E%3Crect x='6' y='37' width='56' height='10' rx='5' fill='url(%23m)'/%3E%3C/svg%3E")
+    center / 68px 84px space;
+}
+.passport h2 {
+  font-size: 1.4rem;
+}
+.passport p {
+  margin: 0;
+}
+.passport-id {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+.passport-id > div {
+  display: grid;
+  flex: 1;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.passport-id .stamp {
+  flex: none;
+}
+.passport-id .stamp-letter {
+  width: 112px;
+  height: 136px;
+  font-size: 4.5rem;
+}
+.passport-name span,
+.passport-email span {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.passport-name input {
+  width: 100%;
+  padding: 0.15rem 0;
+  font: 700 1.6rem var(--font-display);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 1.5px solid #c4b697;
+  border-radius: 0;
+}
+.passport-name input:hover {
+  border-color: var(--accent);
+}
+.passport-name input[aria-invalid] {
+  border-color: var(--warn);
+}
+.passport-email {
+  overflow-wrap: anywhere;
+}
+.passport-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+.passport-counts li + li {
+  border-left: 1px solid var(--line);
+}
+.passport-counts a {
+  display: grid;
+  padding: 0.9rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  text-align: center;
+  text-decoration: none;
+}
+.passport-counts a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.passport-counts strong {
+  font: 700 2rem / 1.2 var(--font-display);
+  font-variant-numeric: lining-nums; /* the shorthand resets it */
+  color: var(--ink);
+}
+.passport-recent > p {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.passport-recent > div {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.6rem;
+}
+.passport-recent .stamp {
+  display: block;
+}
+.passport-recent .postmark {
+  flex: 0 1 8rem;
+  min-width: 0;
+  margin-left: -1.75rem;
+}
+/* readable on any photo: the seal carries its own paper */
+.passport-recent .postmark circle:first-of-type {
+  fill: rgb(255 252 246 / 85%);
+}
+.passport-code {
+  margin-top: auto !important;
+  overflow: hidden;
+  font:
+    0.9rem ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.passport-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.passport-head h2 {
+  color: var(--ink);
+}
+.visas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 1rem 0.5rem;
+}
+.visa {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  justify-items: center;
+  align-content: start;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+}
+/* the real checkbox covers the stamp and stays focusable */
+.visa input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: inherit;
+  opacity: 0;
+}
+.visa:has(input:focus-visible) {
+  outline: 3px solid #e08a1e;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.visa:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.visa:has(input:checked) {
+  font-weight: 600;
+}
+.visa-art {
+  display: block;
+  width: 64px;
+  height: 72px;
+}
+.visa-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 15px;
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visa-art:not(.stamp) {
+  border: 1.5px dashed #c4b697;
+  border-radius: 4px;
+}
+.visa:hover input:not(:disabled) + .visa-art:not(.stamp) {
+  border-color: var(--hue);
+}
+.visa-art.stamp {
+  padding: 6px;
+}
+.visa-art.stamp svg {
+  padding: 9px;
+  background: var(--hue);
+  stroke: var(--accent-ink);
+}
+/* the cancellation on a picked stamp */
+.visa:has(input:checked)::after {
+  content: "✓";
+  position: absolute;
+  top: 3.1rem;
+  left: calc(50% + 1rem);
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font: 700 0.75rem var(--font-body);
+  color: var(--hue);
+  background: var(--card);
+  border: 1.5px solid var(--hue);
+  border-radius: 50%;
+}
+.passport-save {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  margin-top: 1.25rem;
+}
+.passport-save .btn-primary {
+  flex: none;
+}
+.passport-save p {
+  max-width: 40rem;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .passport-id {
+    gap: 1rem;
+  }
+  .passport-id .stamp-letter {
+    width: 80px;
+    height: 100px;
+    font-size: 3.25rem;
+  }
+}
+@media (max-width: 860px) {
+  .passport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .passport-page:first-child {
+    padding-right: clamp(1.25rem, 3vw, 2rem);
+    padding-bottom: 3rem;
+    border-right-width: 12px;
+    border-bottom-width: 8px;
+  }
+  .passport-page:last-child {
+    padding-top: 3rem;
+    padding-left: clamp(1.25rem, 3vw, 2rem);
+    border-top-width: 8px;
+    border-left-width: 12px;
+  }
+  .passport-page:last-child::before {
+    inset: -44px 0.5rem auto;
+    width: auto;
+    height: 68px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='68'%3E%3Cg transform='matrix(0 1 1 0 0 0)'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23a39d8f'/%3E%3Cstop offset='.35' stop-color='%23f7f4ec'/%3E%3Cstop offset='1' stop-color='%238b8578'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='%23123a2f'%3E%3Ccircle cx='9' cy='42' r='6.5'/%3E%3Ccircle cx='59' cy='42' r='6.5'/%3E%3C/g%3E%3Crect x='7' y='40' width='54' height='10' rx='5' fill='%23000' opacity='.16'/%3E%3Crect x='6' y='37' width='56' height='10' rx='5' fill='url(%23m)'/%3E%3C/g%3E%3C/svg%3E")
+      center / 84px 68px space;
+  }
+}
+@media (max-width: 480px) {
+  .passport-page {
+    border-inline-width: 8px !important;
+  }
+  .passport-id {
+    gap: 1rem;
+  }
+  .passport-id .stamp-letter {
+    width: 72px;
+    height: 88px;
+    font-size: 3rem;
+  }
+  .passport-name input {
+    font-size: 1.35rem;
+  }
+  .passport-save {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
