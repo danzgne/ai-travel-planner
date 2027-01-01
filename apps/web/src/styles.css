@@ -3214,6 +3214,81 @@ section > .lede {
 .seals .seal + .seal {
   margin-left: -0.6rem;
 }
+
+/* companions as name cards */
+.pair-page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+.card-title {
+  margin-bottom: 0.75rem;
+  font: 600 0.85rem var(--font-body);
+  color: var(--ink-soft);
+}
+.namecards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.namecard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1.5rem;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--accent);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow);
+}
+.namecard p {
+  margin: 0;
+}
+.namecard-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.namecard-head > strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 1.35rem / 1.25 var(--font-display);
+}
+.namecard .seal {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.3rem;
+}
+.namecard .score {
+  text-align: right;
+}
+.namecard-about {
+  font-size: 1.05rem;
+}
+.namecard .post-actions {
+  margin-top: auto;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tags li {
+  padding: 0.15rem 0.7rem;
+  font-size: 0.8rem;
+  background: var(--paper-deep);
+  border-radius: 999px;
+}
 @media (max-width: 860px) {
   .side-page,
   .pair-page,
