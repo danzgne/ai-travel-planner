@@ -793,27 +793,6 @@ h2 {
 .group-card:hover {
   border-color: var(--accent);
 }
-.members {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 0.75rem;
-}
-.members th,
-.members td {
-  text-align: left;
-  padding: 0.6rem 0.5rem;
-  border-top: 1px solid var(--line);
-  font-weight: 400;
-}
-.members thead th {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink-soft);
-  border-top: 0;
-}
-.members tbody th {
-  font-weight: 600;
-}
 .inline-form {
   display: flex;
   flex-wrap: wrap;
@@ -982,10 +961,6 @@ section > .form {
 section > .lede {
   margin-bottom: 1.5rem;
 }
-.members .inline-form input {
-  width: 11rem;
-}
-
 /* ---- trip wizard ---- */
 .stepper {
   display: flex;
@@ -1753,22 +1728,9 @@ section > .lede {
 }
 
 /* ---- group page: header, member cards on phones, invite ---- */
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-}
-.members .badge {
-  margin-left: 0.5rem;
-}
 .badge-you {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-.help {
-  margin: 0.9rem 0 0;
 }
 .invite {
   margin-top: 0.75rem;
@@ -1782,35 +1744,6 @@ section > .lede {
   margin-top: 0;
 }
 @media (max-width: 640px) {
-  .members thead {
-    display: none;
-  }
-  .members,
-  .members tbody {
-    display: block;
-  }
-  .members tr {
-    display: grid;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-    padding: 0.9rem;
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-  }
-  .members th,
-  .members td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-  .members td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--ink-soft);
-  }
   .invite .inline-form {
     flex-wrap: wrap;
   }
@@ -3355,5 +3288,108 @@ section > .lede {
     top: 3.75rem;
     right: -0.9rem;
     width: 6rem;
+  }
+}
+
+/* ---- plan, proposal, group, profile and 404 ---- */
+
+/* the group's letter */
+.letter {
+  margin-top: 1rem;
+}
+.letter .envelope-body {
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+}
+.letter h1 {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+}
+.letter p,
+.letter h2 {
+  margin: 0;
+}
+.letter .letter-money {
+  margin-top: 0.75rem;
+  font-size: 1.1rem;
+}
+.letter-money strong {
+  font: 700 1.4rem var(--font-display);
+  font-variant-numeric: lining-nums; /* the shorthand resets it */
+}
+.letter .stamp-letter {
+  width: 72px;
+  height: 88px;
+  font-size: 2.75rem;
+}
+.letter .btn-primary.btn-link-block {
+  align-self: flex-start;
+  margin-top: 0;
+}
+.letter-members {
+  margin: -0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.letter-members li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.letter-name {
+  flex: 1 1 12rem;
+}
+.letter-members input {
+  width: 9rem;
+}
+.postal-page > .letter ~ .side-page {
+  margin-top: 2rem;
+}
+.side-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+.side-stack .invite .inline-form {
+  flex-wrap: wrap;
+}
+.trip-cards {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.trip-cards a {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.25rem;
+  color: inherit;
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+}
+.trip-cards strong {
+  font: 700 1.25rem / 1.3 var(--font-display);
+  font-variant-numeric: lining-nums; /* the shorthand resets it */
+}
+.trip-cards a:hover strong {
+  text-decoration: underline;
+}
+.trip-card-stamps {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+}
+.trip-card-stamps .stamp {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .trip-card-stamps .stamp:nth-child(n + 4) {
+    display: none;
   }
 }
