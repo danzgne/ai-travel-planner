@@ -2727,7 +2727,7 @@ section > .lede {
   font: 400 1.05rem / 2rem var(--font-body);
   color: var(--ink);
   resize: vertical;
-  background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), var(--line) 0 2rem) local;
+  background: repeating-linear-gradient(transparent 0 calc(2rem - 1.5px), var(--line) 0 2rem) local;
   border: 0;
   border-radius: 0;
 }
@@ -2921,8 +2921,7 @@ section > .lede {
   gap: 2rem;
   align-items: start;
 }
-.side-page .form,
-.pair-page .form {
+.side-page .form {
   margin-top: 0;
 }
 .side-page .form p {
@@ -3095,17 +3094,130 @@ section > .lede {
 }
 
 /* companions as name cards */
-.pair-page {
+.interest-icon {
+  flex: none;
+  width: 1.1rem;
+  color: var(--hue);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.intro-card {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  margin-top: 1.75rem;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.intro-who {
+  display: flex;
+  flex-direction: column;
   gap: 1.5rem;
-  align-items: start;
+  padding: 2rem;
+  overflow-wrap: anywhere;
+  color: var(--accent-ink);
+  background: var(--accent);
 }
-.card-title {
-  margin-bottom: 0.75rem;
-  font: 600 0.85rem var(--font-body);
-  color: var(--ink-soft);
+.intro-who p {
+  margin: 0;
 }
+.intro-who a {
+  color: inherit;
+}
+.intro-state {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.intro-state::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.intro-state[data-live]::before {
+  background: currentColor;
+}
+.intro-name {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+.intro-name h2 {
+  min-width: 0;
+  font-size: 2rem;
+}
+.intro-name .seal {
+  width: 4.5rem;
+  height: 4.5rem;
+  font-size: 2.1rem;
+  color: var(--accent);
+  background: var(--card);
+}
+.intro-who .tags,
+.intro-none {
+  margin-top: auto;
+}
+.intro-who .tags li {
+  color: var(--ink);
+  background: var(--card);
+}
+.intro-none {
+  display: grid;
+  gap: 1rem;
+}
+.intro-none > div {
+  display: flex;
+  gap: 0.6rem;
+}
+.intro-none .stamp-slot {
+  width: 3.5rem;
+  height: 4.25rem;
+  color: inherit;
+  border-color: rgb(245 239 227 / 55%);
+}
+.intro-none .interest-icon {
+  width: 1.6rem;
+  color: inherit;
+}
+.intro-write {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 2rem 0;
+}
+.intro-write .postmark {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  width: 8rem;
+}
+.intro-write .write-text {
+  flex: 1;
+  gap: 3.25rem; /* the first line starts below the postmark */
+  padding: 0 2rem;
+}
+.intro-write textarea {
+  min-height: 10rem;
+}
+.intro-write .action-row {
+  align-items: center;
+  margin: 0;
+  padding: 0 2rem;
+}
+.intro-write .action-row > .muted {
+  margin-left: auto;
+}
+
 .namecards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
@@ -3123,7 +3235,6 @@ section > .lede {
   overflow-wrap: anywhere;
   background: var(--card);
   border: 1px solid var(--line);
-  border-top: 6px solid var(--accent);
   border-radius: 0.75rem;
   box-shadow: var(--shadow);
 }
@@ -3163,15 +3274,18 @@ section > .lede {
   list-style: none;
 }
 .tags li {
-  padding: 0.15rem 0.7rem;
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding: 0.2rem 0.7rem 0.2rem 0.5rem;
   font-size: 0.8rem;
   background: var(--paper-deep);
   border-radius: 999px;
 }
 @media (max-width: 860px) {
   .side-page,
-  .pair-page,
   .post[data-photo],
+  .intro-card,
   .envelope-new .envelope-body,
   .write-card {
     grid-template-columns: minmax(0, 1fr);
@@ -3202,6 +3316,15 @@ section > .lede {
   }
   .line-field input {
     font-size: 1.4rem;
+  }
+  .intro-who,
+  .intro-write {
+    padding: 1.5rem 0;
+  }
+  .intro-who,
+  .intro-write .write-text,
+  .intro-write .action-row {
+    padding-inline: 1.25rem;
   }
   .write-text textarea {
     min-height: 8rem;

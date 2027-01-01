@@ -4,14 +4,28 @@ import { api, messageOf, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
 import { useConfirm } from "../components/ConfirmDialog.tsx";
-import { Seal } from "../components/Postal.tsx";
+import { InterestIcon } from "../components/InterestStamp.tsx";
+import { Postmark, Seal } from "../components/Postal.tsx";
 import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { INTEREST_LABELS } from "../labels.ts";
 import type { Companion, OwnCompanion } from "../types.ts";
 import { useApi } from "../useApi.ts";
 
-/** The card other travellers see. */
+function Interests({ codes }: { codes: string[] }) {
+  return (
+    <ul className="tags" aria-label="Sở thích">
+      {codes.map((code) => (
+        <li key={code}>
+          <InterestIcon code={code} />
+          {INTEREST_LABELS[code] ?? code}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The card of another traveller. */
 function NameCard({
   name,
   about,
@@ -33,13 +47,7 @@ function NameCard({
         {aside}
       </div>
       {about && <p className="namecard-about">{about}</p>}
-      {interests.length > 0 && (
-        <ul className="tags" aria-label="Sở thích">
-          {interests.map((code) => (
-            <li key={code}>{INTEREST_LABELS[code] ?? code}</li>
-          ))}
-        </ul>
-      )}
+      {interests.length > 0 && <Interests codes={interests} />}
       {children}
     </div>
   );
@@ -105,10 +113,44 @@ export function Companions() {
         !own.data && <Loading />
       )}
       {own.data && (
-        <div className="pair-page">
-          <form className="form panel" onSubmit={onSubmit}>
-            <label className="field">
-              <span>Giới thiệu ngắn (người đã bật sẽ thấy)</span>
+        // the card others see, written in place
+        <form className="intro-card" onSubmit={onSubmit}>
+          <div className="intro-who">
+            <p className="intro-state" data-live={live || undefined}>
+              {live
+                ? "Người khác đang thấy thẻ này"
+                : own.data.optedIn
+                  ? "Có thay đổi chưa lưu"
+                  : "Chưa ai thấy thẻ này"}
+            </p>
+            <div className="intro-name">
+              <Seal name={user?.displayName ?? ""} />
+              <h2>{user?.displayName}</h2>
+            </div>
+            {profile.data && profile.data.interests.length > 0 ? (
+              <Interests codes={profile.data.interests} />
+            ) : (
+              profile.data && (
+                <div className="intro-none">
+                  <div aria-hidden="true">
+                    {["food", "photography", "history", "music"].map((code) => (
+                      <span key={code} className="stamp-slot">
+                        <InterestIcon code={code} />
+                      </span>
+                    ))}
+                  </div>
+                  <p className="small">
+                    Bạn chưa chọn sở thích nào. <Link to="/profile">Thêm trong hồ sơ</Link> để có
+                    điểm hợp.
+                  </p>
+                </div>
+              )
+            )}
+          </div>
+          <div className="intro-write">
+            <Postmark />
+            <label className="write-text">
+              <span>Lời giới thiệu</span>
               <textarea
                 name="about"
                 rows={4}
@@ -135,24 +177,10 @@ export function Companions() {
                   Tắt
                 </button>
               )}
+              <span className="muted small">{about.length}/300</span>
             </div>
-          </form>
-          <div>
-            <h2 className="card-title">{live ? "Người khác đang thấy" : "Người khác sẽ thấy"}</h2>
-            <NameCard
-              name={user?.displayName ?? ""}
-              about={about}
-              interests={profile.data?.interests ?? []}
-            >
-              {profile.data?.interests.length === 0 && (
-                <p className="muted small">
-                  Bạn chưa chọn sở thích nào. <Link to="/profile">Thêm trong hồ sơ</Link> để có điểm
-                  hợp.
-                </p>
-              )}
-            </NameCard>
           </div>
-        </div>
+        </form>
       )}
       {error && (
         <p role="alert" className="status-error">

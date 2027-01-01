@@ -62,6 +62,21 @@ const STAMPS: Record<string, [Hue, string]> = {
 
 export const INTERESTS = Object.keys(STAMPS);
 
+/** The drawing of an interest, in the colour of its kind. */
+export function InterestIcon({ code }: { code: string }) {
+  const [hue, lines] = STAMPS[code] ?? ["culture", ""];
+  return (
+    <svg
+      className="interest-icon"
+      viewBox="0 0 24 24"
+      style={{ "--hue": `var(--g-${hue})` } as CSSProperties}
+      aria-hidden="true"
+    >
+      <path d={lines} />
+    </svg>
+  );
+}
+
 interface Props {
   code: string;
   on: boolean;
