@@ -420,7 +420,7 @@ h2 {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 35%, rgb(16 22 19 / 82%));
+  background: linear-gradient(55deg, rgb(16 22 19 / 88%), rgb(16 22 19 / 66%) 32%, transparent 68%);
 }
 .place-hero-text {
   position: relative;
@@ -631,6 +631,14 @@ h2 {
   }
   .place-hero.has-cover {
     aspect-ratio: 4 / 5;
+  }
+  .place-hero.has-cover::after {
+    background: linear-gradient(
+      0deg,
+      rgb(16 22 19 / 90%),
+      rgb(16 22 19 / 66%) 45%,
+      transparent 75%
+    );
   }
 }
 @media (prefers-reduced-motion: reduce) {
