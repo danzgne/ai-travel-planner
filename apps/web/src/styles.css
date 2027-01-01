@@ -3031,6 +3031,91 @@ section > .lede {
 .post-back .post-actions {
   margin-top: auto;
 }
+
+/* the stamp album */
+.album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 192px);
+  gap: 2rem 1.75rem;
+  justify-content: space-between;
+  margin: 1.25rem 0 0;
+  padding: 2rem;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.album p {
+  margin: 0.5rem 0 0;
+}
+.album-stamp {
+  position: relative;
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.album-stamp:hover strong {
+  text-decoration: underline;
+}
+.album .stamp {
+  display: block;
+  width: 192px;
+  height: 240px;
+}
+.album .stamp img,
+.album .stamp-letter {
+  width: 100%;
+  height: 160px;
+}
+.album .stamp-letter {
+  font-size: 4.5rem;
+}
+.album .stamp strong {
+  display: -webkit-box;
+  margin: 8px 4px 0;
+  overflow: hidden;
+  font: 700 1rem / 1.35 var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.album .postmark {
+  position: absolute;
+  top: 5rem;
+  right: -1.75rem;
+  width: 8rem;
+  opacity: 1;
+}
+/* readable on any photo: the seal carries its own paper */
+.album .postmark circle:first-of-type {
+  fill: rgb(255 252 246 / 85%);
+}
+.album-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+.album-empty {
+  margin-top: 1.25rem;
+  padding: 2rem 2rem 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.album-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  height: 200px;
+  overflow: hidden;
+}
+.album-slots .stamp-slot {
+  width: 160px;
+  height: 200px;
+}
 @media (max-width: 860px) {
   .side-page,
   .pair-page,
@@ -3060,6 +3145,32 @@ section > .lede {
   }
 }
 @media (max-width: 480px) {
+  .album-empty {
+    padding: 1.25rem 1.25rem 0;
+  }
+  .album-slots {
+    height: 180px;
+  }
+  .album-slots .stamp-slot {
+    width: 144px;
+    height: 180px;
+  }
+  .album {
+    grid-template-columns: repeat(auto-fill, 144px);
+    gap: 1.5rem 0.5rem;
+    padding: 1.25rem 0.9rem;
+  }
+  .album .stamp {
+    width: 144px;
+    height: 200px;
+  }
+  .album .stamp img,
+  .album .stamp-letter {
+    height: 120px;
+  }
+  .album .stamp strong {
+    font-size: 0.9rem;
+  }
   .album .postmark {
     top: 3.75rem;
     right: -0.9rem;
