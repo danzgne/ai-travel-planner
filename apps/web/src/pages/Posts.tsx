@@ -12,6 +12,7 @@ import { useRole } from "../me.ts";
 import { placeName, usePlaces, type PlaceSummary } from "../places.ts";
 import type { Post, PostComment } from "../types.ts";
 import { useApi } from "../useApi.ts";
+import { Select } from "../components/Select.tsx";
 
 const STATUS_LABELS: Record<Post["status"], string> = {
   pending: "Đang chờ duyệt",
@@ -237,10 +238,13 @@ export function Posts() {
           {role === "business" && (
             <label className="field">
               <span>Loại bài</span>
-              <select name="kind">
-                <option value="moment">Khoảnh khắc</option>
-                <option value="promotional">Quảng cáo (cần duyệt)</option>
-              </select>
+              <Select
+                name="kind"
+                options={[
+                  ["moment", "Khoảnh khắc"],
+                  ["promotional", "Quảng cáo (cần duyệt)"],
+                ]}
+              />
             </label>
           )}
           {place ? (

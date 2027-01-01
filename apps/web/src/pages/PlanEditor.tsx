@@ -26,6 +26,7 @@ import { formatVnd } from "../labels.ts";
 import { placeName, type PlaceSummary } from "../places.ts";
 import { useMenus } from "../usePlan.ts";
 import type { Plan, Stop, Trip, Violation } from "../types.ts";
+import { Select } from "../components/Select.tsx";
 
 interface Props {
   plan: Plan;
@@ -399,13 +400,11 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
             <h2>Thêm điểm dừng</h2>
             <label className="field">
               <span>Ngày</span>
-              <select value={addDate} onChange={(e) => setAddDate(e.target.value)}>
-                {trip.dates.map((d) => (
-                  <option key={d} value={d}>
-                    {dateLabel(d)}
-                  </option>
-                ))}
-              </select>
+              <Select
+                value={addDate}
+                onChange={setAddDate}
+                options={trip.dates.map((d) => [d, dateLabel(d)])}
+              />
             </label>
             <PlacePicker
               places={places}

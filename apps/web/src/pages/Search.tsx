@@ -17,6 +17,9 @@ import {
 } from "../labels.ts";
 import { usePlaces, type PlaceSummary } from "../places.ts";
 import { PriceLevel } from "./PriceLevel.tsx";
+import { Select } from "../components/Select.tsx";
+
+const ALL = ["", "Tất cả"] as const;
 
 const DISTRICTS = [
   "Bình Tân",
@@ -139,57 +142,50 @@ function FilterForm({ initial, onApply, onOpenNow, children }: FilterFormProps) 
       </button>
       <label className="field">
         <span>Loại hình</span>
-        <select value={v.type} onChange={(e) => update("type", e.target.value)}>
-          <option value="">Tất cả</option>
-          {Object.entries(CATEGORY_LABELS).map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={v.type}
+          onChange={(x) => update("type", x)}
+          options={[ALL, ...Object.entries(CATEGORY_LABELS)]}
+        />
       </label>
       <label className="field">
         <span>Quận</span>
-        <select value={v.district} onChange={(e) => update("district", e.target.value)}>
-          <option value="">Tất cả</option>
-          {DISTRICTS.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={v.district}
+          onChange={(x) => update("district", x)}
+          options={[ALL, ...DISTRICTS.map((d) => [d, d] as const)]}
+        />
       </label>
       <label className="field">
         <span>Không gian</span>
-        <select value={v.setting} onChange={(e) => update("setting", e.target.value)}>
-          <option value="">Tất cả</option>
-          <option value="indoor">Trong nhà</option>
-          <option value="outdoor">Ngoài trời</option>
-        </select>
+        <Select
+          value={v.setting}
+          onChange={(x) => update("setting", x)}
+          options={[ALL, ["indoor", "Trong nhà"], ["outdoor", "Ngoài trời"]]}
+        />
       </label>
       <label className="field">
         <span>Mức giá</span>
-        <select value={v.priceLevel} onChange={(e) => update("priceLevel", e.target.value)}>
-          <option value="">Tất cả</option>
-          {[1, 2, 3, 4].map((n) => (
-            <option key={n} value={n}>
-              {"₫".repeat(n)} · {PRICE_LABELS[n]}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={v.priceLevel}
+          onChange={(x) => update("priceLevel", x)}
+          options={[
+            ALL,
+            ...[1, 2, 3, 4].map(
+              (n) => [String(n), `${"₫".repeat(n)} · ${PRICE_LABELS[n]}`] as const,
+            ),
+          ]}
+        />
       </label>
       <fieldset className="time-fieldset">
         <legend className="visually-hidden">Mở cửa vào lúc</legend>
         <label className="field">
           <span>Mở cửa ngày</span>
-          <select value={v.day} onChange={(e) => update("day", e.target.value)}>
-            <option value="">Bất kỳ</option>
-            {DAYS.map((d) => (
-              <option key={d} value={d}>
-                {DAY_LABELS[d]}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={v.day}
+            onChange={(x) => update("day", x)}
+            options={[["", "Bất kỳ"], ...DAYS.map((d) => [d, DAY_LABELS[d] ?? d] as const)]}
+          />
         </label>
         <label className="field">
           <span>Vào lúc</span>

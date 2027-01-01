@@ -3,6 +3,7 @@ import { messageOf } from "../api.ts";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { formatUsd } from "../labels.ts";
 import { useApi } from "../useApi.ts";
+import { Select } from "../components/Select.tsx";
 
 interface Metrics {
   from: string;
@@ -62,13 +63,11 @@ export function Dashboard() {
       <div className="inline-form ops-filters">
         <label className="field">
           <span>Khoảng thời gian</span>
-          <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {Object.entries(RANGES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={String(hours)}
+            onChange={(v) => setHours(Number(v))}
+            options={Object.entries(RANGES)}
+          />
         </label>
         <button type="button" className="btn-ghost-solid" onClick={reload}>
           Làm mới

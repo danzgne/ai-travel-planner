@@ -14,6 +14,7 @@ import { usePlaces, type PlaceSummary } from "../places.ts";
 import { useApi } from "../useApi.ts";
 import type { Plan, Proposal, Trip } from "../types.ts";
 import type { Group } from "./Groups.tsx";
+import { Select } from "../components/Select.tsx";
 
 const MAX_DATES = 7;
 // The server checks dates against Ho Chi Minh City time, so does the form.
@@ -136,18 +137,15 @@ export function NewTrip() {
             <div className="trip-pair">
               <label className="field">
                 <span>Đi cùng</span>
-                <select
+                <Select
                   value={who}
                   disabled={groups === null}
-                  onChange={(e) => setWho(e.target.value)}
-                >
-                  <option value="">Chỉ mình tôi</option>
-                  {groups?.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      Nhóm: {g.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setWho}
+                  options={[
+                    ["", "Chỉ mình tôi"],
+                    ...(groups ?? []).map((g) => [g.id, `Nhóm: ${g.name}`] as const),
+                  ]}
+                />
                 {groups === null && <span className="field-hint">Đang tải danh sách nhóm…</span>}
                 {groupsError && (
                   <span className="field-hint status-error">Chưa tải được nhóm: {groupsError}</span>

@@ -6,6 +6,7 @@ import type { Item, Stop, Violation } from "../types.ts";
 import { useConfirm } from "./ConfirmDialog.tsx";
 import { Postmark, StampArt } from "./Postal.tsx";
 import { StopViolations } from "./Violations.tsx";
+import { Select } from "./Select.tsx";
 
 // The quantity box keeps the text being typed, so it can be cleared and retyped. Only a whole
 // number of at least 1 is committed; blurring with anything else puts the last good value back.
@@ -209,22 +210,17 @@ export function StopCard({
                     ) : (
                       <label className="field item-pick">
                         <span>Món</span>
-                        <select
+                        <Select
                           value={it.item}
-                          onChange={(e) =>
-                            setItem(i, { item: e.target.value, unitPriceVnd: undefined })
-                          }
-                        >
-                          {!m && <option value={it.item}>{it.item}</option>}
-                          {/* items already on this stop are not offered again, except the one chosen here */}
-                          {menu
-                            ?.filter((x) => x.id === it.item || !used.has(x.id))
-                            .map((x) => (
-                              <option key={x.id} value={x.id}>
-                                {x.name} · {priceText(x.priceVnd)}
-                              </option>
-                            ))}
-                        </select>
+                          onChange={(item) => setItem(i, { item, unitPriceVnd: undefined })}
+                          options={[
+                            ...(m ? [] : [[it.item, it.item] as const]),
+                            // items already on this stop are not offered again, except the one chosen here
+                            ...(menu ?? [])
+                              .filter((x) => x.id === it.item || !used.has(x.id))
+                              .map((x) => [x.id, `${x.name} · ${priceText(x.priceVnd)}`] as const),
+                          ]}
+                        />
                       </label>
                     )}
                     {readOnly ? (
@@ -288,13 +284,11 @@ export function StopCard({
                 {move.dates.length > 1 && (
                   <label>
                     <span className="visually-hidden">Chuyển sang ngày</span>
-                    <select value={stop.date} onChange={(e) => move.onDate(e.target.value)}>
-                      {move.dates.map((d) => (
-                        <option key={d} value={d}>
-                          {dateLabel(d)}
-                        </option>
-                      ))}
-                    </select>
+                    <Select
+                      value={stop.date}
+                      onChange={move.onDate}
+                      options={move.dates.map((d) => [d, dateLabel(d)])}
+                    />
                   </label>
                 )}
               </div>
