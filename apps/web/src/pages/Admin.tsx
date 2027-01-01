@@ -2,6 +2,7 @@ import { messageOf, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
+import { formatDateTime } from "../labels.ts";
 import { usePlaces } from "../places.ts";
 import type { Post } from "../types.ts";
 import { useApi } from "../useApi.ts";
@@ -82,7 +83,7 @@ export function Admin() {
           {reports.data?.reports.map((r) => (
             <li key={r.id}>
               <strong>{r.reportedName}</strong>: {r.reason}{" "}
-              <span className="muted small">{new Date(r.createdAt).toLocaleString("vi-VN")}</span>
+              <span className="muted small">{formatDateTime(r.createdAt)}</span>
             </li>
           ))}
         </ul>

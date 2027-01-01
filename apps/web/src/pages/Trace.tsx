@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 import { messageOf } from "../api.ts";
 import { ErrorState, Loading } from "../components/States.tsx";
+import { formatUsd } from "../labels.ts";
 import { useApi } from "../useApi.ts";
 import { clock } from "./Ops.tsx";
 
@@ -41,7 +42,7 @@ function summary(step: Step) {
     const cost = num(step, "costMicroUsd");
     return [
       `${num(step, "inputTokens") ?? 0} token vào, ${num(step, "outputTokens") ?? 0} token ra`,
-      cost !== null && `$${(cost / 1_000_000).toFixed(6)}`,
+      cost !== null && formatUsd(cost, 6),
     ]
       .filter(Boolean)
       .join(", ");

@@ -3,12 +3,16 @@ import { Link } from "react-router";
 import { api, messageOf, sendJson, str } from "../api.ts";
 import { useBusy } from "../busy.ts";
 import { PlacePicker } from "../components/PlacePicker.tsx";
+import { Postmark, StampArt } from "../components/Postal.tsx";
 import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
+import { imageSrc } from "../images.ts";
+import { formatDateTime } from "../labels.ts";
 import { useRole } from "../me.ts";
 import { placeName, usePlaces, type PlaceSummary } from "../places.ts";
 import type { Post, PostComment } from "../types.ts";
 import { useApi } from "../useApi.ts";
+import { Select } from "../components/Select.tsx";
 
 const STATUS_LABELS: Record<Post["status"], string> = {
   pending: "Đang chờ duyệt",
@@ -28,7 +32,7 @@ export function PostBody({ post, byId }: { post: Post; byId: Map<string, PlaceSu
       </p>
       <p className="post-text">{post.text}</p>
       <p className="muted small">
-        {new Date(post.createdAt).toLocaleString("vi-VN")}
+        {formatDateTime(post.createdAt)}
         {post.placeId && (
           <>
             {" · "}
@@ -68,7 +72,7 @@ function Comments({ postId, onAdded }: { postId: string; onAdded: () => void }) 
         {data?.comments.map((c) => (
           <li key={c.id}>
             <strong>{c.authorName}</strong> {c.text}{" "}
-            <span className="muted small">{new Date(c.createdAt).toLocaleString("vi-VN")}</span>
+            <span className="muted small">{formatDateTime(c.createdAt)}</span>
           </li>
         ))}
       </ul>
@@ -99,6 +103,8 @@ function PostCard({
   byId: Map<string, PlaceSummary>;
   onChange: (p: Post) => void;
 }) {
+  const place = post.placeId ? byId.get(post.placeId) : undefined;
+  const photo = place?.image ? imageSrc(place.image.page, 960) : null;
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const { busy, guard } = useBusy();
@@ -112,35 +118,62 @@ function PostCard({
       }
     });
   return (
-    <li className="panel card">
-      <PostBody post={post} byId={byId} />
-      {post.status === "approved" && (
-        <p className="post-actions">
-          <button
-            type="button"
-            className="btn-link"
-            aria-pressed={post.liked}
-            disabled={busy}
-            onClick={onLike}
-          >
-            {post.liked ? "♥ Đã thích" : "♡ Thích"} ({post.likes})
-          </button>
-          <button
-            type="button"
-            className="btn-link"
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-          >
-            Bình luận ({post.comments})
-          </button>
-        </p>
+    <li className="post" data-photo={photo ? true : undefined}>
+      {photo && place && (
+        <Link to={`/places/${place.id}`} className="post-photo">
+          <img src={photo} alt="" loading="lazy" />
+          <span>{place.name}</span>
+        </Link>
       )}
-      {open && (
-        <Comments
-          postId={post.id}
-          onAdded={() => onChange({ ...post, comments: post.comments + 1 })}
-        />
-      )}
+      <div className="post-back">
+        <div className="post-head">
+          <div>
+            <p className="post-author">{post.authorName}</p>
+            <p className="muted small">
+              {formatDateTime(post.createdAt)}
+              {post.placeId && !photo && (
+                <>
+                  {" · "}
+                  <Link to={`/places/${post.placeId}`}>{placeName(byId, post.placeId)}</Link>
+                </>
+              )}
+            </p>
+            {post.kind === "promotional" && <span className="badge">Quảng cáo</span>}{" "}
+            {STATUS_LABELS[post.status] && (
+              <span className="badge badge-you">{STATUS_LABELS[post.status]}</span>
+            )}
+          </div>
+          <Postmark date={new Date(post.createdAt)} />
+        </div>
+        <p className="post-text">{post.text}</p>
+        {post.status === "approved" && (
+          <p className="post-actions">
+            <button
+              type="button"
+              className="btn-link"
+              aria-pressed={post.liked}
+              disabled={busy}
+              onClick={onLike}
+            >
+              {post.liked ? "♥ Đã thích" : "♡ Thích"} ({post.likes})
+            </button>
+            <button
+              type="button"
+              className="btn-link"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              Bình luận ({post.comments})
+            </button>
+          </p>
+        )}
+        {open && (
+          <Comments
+            postId={post.id}
+            onAdded={() => onChange({ ...post, comments: post.comments + 1 })}
+          />
+        )}
+      </div>
     </li>
   );
 }
@@ -176,45 +209,71 @@ export function Posts() {
   };
 
   return (
-    <section className="feed">
+    <section className="postal-page">
       <title>Bảng tin · AI Travel Planner</title>
       <h1>Bảng tin</h1>
-      <form className="form panel" onSubmit={onSubmit}>
-        {role === "business" && (
-          <label className="field">
-            <span>Loại bài</span>
-            <select name="kind">
-              <option value="moment">Khoảnh khắc</option>
-              <option value="promotional">Quảng cáo (cần duyệt)</option>
-            </select>
-          </label>
-        )}
-        <label className="field">
+      <p className="lede">Mỗi bài là một tấm bưu thiếp gửi từ Sài Gòn cho mọi người cùng đọc</p>
+      <form className="write-card" onSubmit={onSubmit}>
+        <label className="write-text">
           <span>Khoảnh khắc của bạn</span>
-          <textarea name="text" required maxLength={1000} rows={3} />
+          <textarea
+            name="text"
+            required
+            maxLength={1000}
+            rows={6}
+            placeholder="Hôm nay bạn đã ghé đâu, ăn gì, gặp chuyện gì vui?"
+          />
         </label>
-        {place ? (
-          <p className="picked">
-            Ở <strong>{place.name}</strong>
-            <button type="button" className="btn-link" onClick={() => setPlace(null)}>
-              Bỏ
-            </button>
-          </p>
-        ) : (
-          <PlacePicker places={places} label="Địa điểm (không bắt buộc)" onPick={setPlace} />
-        )}
-        {failed && (
-          <p role="alert" className="status-error">
-            {failed}
-          </p>
-        )}
-        <button type="submit" className="btn-primary" disabled={busy}>
-          Đăng
-        </button>
+        <div className="write-side">
+          <div className="write-postage" aria-hidden="true">
+            {place ? (
+              <div className="stamp">
+                <StampArt place={place} width={330} />
+              </div>
+            ) : (
+              <div className="stamp-slot">Dán tem</div>
+            )}
+            <Postmark />
+          </div>
+          {role === "business" && (
+            <label className="field">
+              <span>Loại bài</span>
+              <Select
+                name="kind"
+                options={[
+                  ["moment", "Khoảnh khắc"],
+                  ["promotional", "Quảng cáo (cần duyệt)"],
+                ]}
+              />
+            </label>
+          )}
+          {place ? (
+            <p className="picked">
+              Gửi từ <strong>{place.name}</strong>
+              <button type="button" className="btn-link" onClick={() => setPlace(null)}>
+                Bỏ
+              </button>
+            </p>
+          ) : (
+            <PlacePicker places={places} label="Địa điểm (không bắt buộc)" onPick={setPlace} />
+          )}
+          {failed && (
+            <p role="alert" className="status-error">
+              {failed}
+            </p>
+          )}
+          <button type="submit" className="btn-primary" disabled={busy}>
+            Đăng
+          </button>
+        </div>
       </form>
       {error ? <ErrorState message={messageOf(error)} onRetry={reload} /> : !data && <Loading />}
-      {data?.posts.length === 0 && <EmptyState title="Chưa có bài nào" />}
-      <ul className="cards one">
+      {data?.posts.length === 0 && (
+        <EmptyState title="Chưa có bài nào">
+          <p>Tấm bưu thiếp đầu tiên đang chờ bạn viết</p>
+        </EmptyState>
+      )}
+      <ul className="posts">
         {data?.posts.map((post) => (
           <PostCard
             key={post.id}

@@ -1,7 +1,8 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, messageOf } from "../api.ts";
 import { useUser } from "../auth.ts";
+import { Postmark, StampArt } from "../components/Postal.tsx";
 import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { imageSrc } from "../images.ts";
 import {
@@ -14,17 +15,11 @@ import {
   foldVi,
   hcmNow,
 } from "../labels.ts";
+import { usePlaces, type PlaceSummary } from "../places.ts";
 import { PriceLevel } from "./PriceLevel.tsx";
+import { Select } from "../components/Select.tsx";
 
-interface PlaceSummary {
-  id: string;
-  name: string;
-  category: string;
-  district: string;
-  priceLevel: number;
-  candidate: boolean;
-  image: { page: string } | null;
-}
+const ALL = ["", "Tất cả"] as const;
 
 const DISTRICTS = [
   "Bình Tân",
@@ -53,8 +48,6 @@ const PAGE = 24;
 const API_FIELDS = ["type", "district", "setting", "day", "time", "priceLevel"] as const;
 type Field = (typeof API_FIELDS)[number];
 type Values = Record<Field, string>;
-
-const thumbSrc = (p: PlaceSummary) => (p.image ? imageSrc(p.image.page, 320) : null);
 
 // A hand-typed price level must be 1 to 4; anything else is ignored, not sent.
 const priceOf = (raw: string | null): string => {
@@ -117,11 +110,13 @@ interface FilterFormProps {
   initial: Values;
   onApply: (values: Values) => void;
   onOpenNow: (values: Values) => void;
+  children: ReactNode; // the name search, first in the form
 }
 
 // Mounted with a key on the API query, so it starts again from the URL after every change.
-function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
+function FilterForm({ initial, onApply, onOpenNow, children }: FilterFormProps) {
   const [v, setV] = useState<Values>(initial);
+  const [open, setOpen] = useState(false); // phones and tablets only: the CSS always shows the fields on desktop
   const update = (field: Field, value: string) => setV((cur) => ({ ...cur, [field]: value }));
 
   function onSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -130,76 +125,110 @@ function FilterForm({ initial, onApply, onOpenNow }: FilterFormProps) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="filters" aria-label="Bộ lọc địa điểm">
-      <label className="field field-wide">
+    <form
+      onSubmit={onSubmit}
+      className="filters"
+      data-open={open || undefined}
+      aria-label="Bộ lọc địa điểm"
+    >
+      {children}
+      <button
+        type="button"
+        className="btn-ghost-solid filters-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? "Thu gọn bộ lọc" : "Bộ lọc"}
+      </button>
+      <label className="field">
         <span>Loại hình</span>
-        <select value={v.type} onChange={(e) => update("type", e.target.value)}>
-          <option value="">Tất cả</option>
-          {Object.entries(CATEGORY_LABELS).map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={v.type}
+          onChange={(x) => update("type", x)}
+          options={[ALL, ...Object.entries(CATEGORY_LABELS)]}
+        />
       </label>
       <label className="field">
         <span>Quận</span>
-        <select value={v.district} onChange={(e) => update("district", e.target.value)}>
-          <option value="">Tất cả</option>
-          {DISTRICTS.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={v.district}
+          onChange={(x) => update("district", x)}
+          options={[ALL, ...DISTRICTS.map((d) => [d, d] as const)]}
+        />
       </label>
       <label className="field">
         <span>Không gian</span>
-        <select value={v.setting} onChange={(e) => update("setting", e.target.value)}>
-          <option value="">Tất cả</option>
-          <option value="indoor">Trong nhà</option>
-          <option value="outdoor">Ngoài trời</option>
-        </select>
+        <Select
+          value={v.setting}
+          onChange={(x) => update("setting", x)}
+          options={[ALL, ["indoor", "Trong nhà"], ["outdoor", "Ngoài trời"]]}
+        />
       </label>
       <label className="field">
         <span>Mức giá</span>
-        <select value={v.priceLevel} onChange={(e) => update("priceLevel", e.target.value)}>
-          <option value="">Tất cả</option>
-          {[1, 2, 3, 4].map((n) => (
-            <option key={n} value={n}>
-              {"₫".repeat(n)} · {PRICE_LABELS[n]}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={v.priceLevel}
+          onChange={(x) => update("priceLevel", x)}
+          options={[
+            ALL,
+            ...[1, 2, 3, 4].map(
+              (n) => [String(n), `${"₫".repeat(n)} · ${PRICE_LABELS[n]}`] as const,
+            ),
+          ]}
+        />
       </label>
       <fieldset className="time-fieldset">
-        <legend>Mở cửa vào lúc</legend>
+        <legend className="visually-hidden">Mở cửa vào lúc</legend>
         <label className="field">
-          <span>Ngày</span>
-          <select value={v.day} onChange={(e) => update("day", e.target.value)}>
-            <option value="">Bất kỳ</option>
-            {DAYS.map((d) => (
-              <option key={d} value={d}>
-                {DAY_LABELS[d]}
-              </option>
-            ))}
-          </select>
+          <span>Mở cửa ngày</span>
+          <Select
+            value={v.day}
+            onChange={(x) => update("day", x)}
+            options={[["", "Bất kỳ"], ...DAYS.map((d) => [d, DAY_LABELS[d] ?? d] as const)]}
+          />
         </label>
         <label className="field">
-          <span>Giờ</span>
+          <span>Vào lúc</span>
           <input type="time" value={v.time} onChange={(e) => update("time", e.target.value)} />
         </label>
-        <button type="button" className="btn-ghost-solid time-now" onClick={() => onOpenNow(v)}>
-          Đang mở cửa
-        </button>
-        {v.day && !v.time && <p className="field-hint">Chọn thêm giờ để lọc theo giờ mở cửa.</p>}
       </fieldset>
       <div className="filter-actions">
-        <button type="submit" className="btn-primary">
+        <button type="submit" className="btn-ghost-solid">
           Tìm địa điểm
         </button>
+        <button type="button" className="btn-link" onClick={() => onOpenNow(v)}>
+          Đang mở cửa
+        </button>
       </div>
+      {v.day && !v.time && <p className="field-hint">Chọn thêm giờ để lọc theo giờ mở cửa.</p>}
     </form>
+  );
+}
+
+/** One place of each kind to look at, and a different four every day (Ho Chi Minh City time). */
+function DailyStamps() {
+  const { places } = usePlaces();
+  const day = Math.floor((Date.now() + 7 * 3_600_000) / 86_400_000);
+  const picks = ["culture", "food", "nature", "fun"].flatMap((group) => {
+    const pool = places.filter(
+      (p) =>
+        p.candidate && p.image && imageSrc(p.image.page, 1) && categoryGroup(p.category) === group,
+    );
+    const pick = pool[day % pool.length];
+    return pick ? [pick] : [];
+  });
+  return (
+    <nav className="daily" aria-label="Gợi ý hôm nay">
+      {picks.map((p) => (
+        <Link key={p.id} to={`/places/${p.id}`}>
+          <span className="stamp">
+            <StampArt place={p} width={330} />
+            <strong>{p.name}</strong>
+          </span>
+        </Link>
+      ))}
+      {picks.length > 0 && <Postmark />}
+    </nav>
   );
 }
 
@@ -293,34 +322,43 @@ export function Search() {
     <>
       <title>Tìm địa điểm · AI Travel Planner</title>
       <section className="hero" aria-labelledby="search-heading">
-        <p className="eyebrow">Sổ tay du lịch Sài Gòn</p>
-        <h1 id="search-heading">
-          Đi đâu ở Sài Gòn <em>hôm nay?</em>
-        </h1>
-        <p className="lede">
-          Lọc theo loại hình, quận, giờ mở cửa và mức giá. Mỗi địa điểm có giờ mở cửa, thực đơn, ảnh
-          và bản đồ.
-        </p>
-        <p className="hero-cta">
-          {user ? (
-            <Link to="/trips/new" className="btn-primary btn-link-block">
-              Lập lịch trình cùng trợ lý
-            </Link>
-          ) : (
-            <Link to="/sign-in" className="btn-primary btn-link-block">
-              Đăng nhập để lập lịch trình cùng trợ lý
-            </Link>
-          )}
-        </p>
+        <div>
+          <p className="eyebrow">Sổ tay du lịch Sài Gòn</p>
+          <h1 id="search-heading">
+            Đi đâu ở Sài Gòn <em>hôm nay?</em>
+          </h1>
+          <p className="lede">
+            Lọc theo loại hình, quận, giờ mở cửa và mức giá. Mỗi địa điểm có giờ mở cửa, thực đơn,
+            ảnh và bản đồ.
+          </p>
+          <p className="hero-cta">
+            {user ? (
+              <Link to="/trips/new" className="btn-primary btn-link-block">
+                Lập lịch trình cùng trợ lý
+              </Link>
+            ) : (
+              <Link to="/sign-in" className="btn-primary btn-link-block">
+                Đăng nhập để lập lịch trình cùng trợ lý
+              </Link>
+            )}
+          </p>
+        </div>
+        <DailyStamps />
       </section>
 
       {/* key remounts the form when the filters change (URL, back/forward, chips) */}
-      <FilterForm
-        key={query}
-        initial={valuesOf(params)}
-        onApply={applyFilters}
-        onOpenNow={openNow}
-      />
+      <FilterForm key={query} initial={valuesOf(params)} onApply={applyFilters} onOpenNow={openNow}>
+        <label className="field name-search">
+          <span>Tìm theo tên</span>
+          <input
+            type="search"
+            value={nameText}
+            onChange={(e) => onName(e.target.value)}
+            placeholder="Ví dụ: chợ, bảo tàng"
+            autoComplete="off"
+          />
+        </label>
+      </FilterForm>
 
       {chips.length > 0 && (
         <div className="chips" aria-label="Bộ lọc đang dùng">
@@ -342,19 +380,6 @@ export function Search() {
       )}
 
       <section className="results-area" aria-label="Kết quả">
-        <div className="name-search">
-          <label className="field">
-            <span>Tìm theo tên</span>
-            <input
-              type="search"
-              value={nameText}
-              onChange={(e) => onName(e.target.value)}
-              placeholder="Ví dụ: chợ, bảo tàng"
-              autoComplete="off"
-            />
-          </label>
-        </div>
-
         {notice?.query === query && (
           <p className="notice" role="status">
             {notice.text}
@@ -375,38 +400,27 @@ export function Search() {
               Đang hiển thị <strong>{visible.length}</strong>/{matches.length} địa điểm
             </p>
             <ol className="results">
-              {visible.map((p, i) => (
+              {visible.map((p) => (
                 <li key={p.id} data-group={categoryGroup(p.category)}>
                   <Link to={`/places/${p.id}`} state={{ from: location.search }} className="result">
-                    <span className="result-thumb" aria-hidden="true">
-                      {thumbSrc(p) ? (
-                        <img
-                          src={thumbSrc(p) ?? undefined}
-                          alt=""
-                          width={320}
-                          height={240}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className="result-placeholder">{p.name.charAt(0)}</span>
-                      )}
-                      <span className="result-index">{String(i + 1).padStart(2, "0")}</span>
-                    </span>
-                    <span className="result-body">
-                      <span className="result-category">{categoryLabel(p.category)}</span>
-                      <span className="result-name">{p.name}</span>
-                      <span className="result-meta">
-                        {p.district}
-                        <PriceLevel level={p.priceLevel} />
-                      </span>
-                      {!p.candidate && (
-                        <span className="badge" title="Chỉ để tham khảo, không đưa vào lịch trình">
-                          Không dùng cho lịch trình
+                    <span className="stamp">
+                      <StampArt place={p} width={500} />
+                      <span className="result-body">
+                        <span className="result-category">{categoryLabel(p.category)}</span>
+                        <span className="result-name">{p.name}</span>
+                        <span className="result-meta">
+                          {p.district}
+                          <PriceLevel level={p.priceLevel} />
                         </span>
-                      )}
-                    </span>
-                    <span className="result-arrow" aria-hidden="true">
-                      →
+                        {!p.candidate && (
+                          <span
+                            className="badge"
+                            title="Chỉ để tham khảo, không đưa vào lịch trình"
+                          >
+                            Không dùng cho lịch trình
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </Link>
                 </li>

@@ -4,6 +4,7 @@ import { useBusy } from "../busy.ts";
 import { REPORT_LABELS } from "../labels.ts";
 import type { Stop } from "../types.ts";
 import { useToast } from "./Toast.tsx";
+import { Select } from "./Select.tsx";
 
 export function ReportStop({ planId, stop }: { planId: string; stop: Stop }) {
   const [open, setOpen] = useState(false);
@@ -47,13 +48,7 @@ export function ReportStop({ planId, stop }: { planId: string; stop: Stop }) {
         <form id={id} className="inline-form" onSubmit={onSubmit}>
           <label className="field">
             <span>Vấn đề</span>
-            <select name="kind">
-              {Object.entries(REPORT_LABELS).map(([kind, label]) => (
-                <option key={kind} value={kind}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select name="kind" options={Object.entries(REPORT_LABELS)} />
           </label>
           <label className="field grow">
             <span>Ghi chú (không bắt buộc)</span>

@@ -1,4 +1,5 @@
 import type { DragEvent } from "react";
+import { DAYS, DAY_LABELS } from "./labels.ts";
 import type { Stop } from "./types.ts";
 
 export interface Menu {
@@ -29,6 +30,14 @@ export const DRAFT_PREFIX = "plan-draft:";
 
 // 2026-12-16 -> 16/12/2026
 export const dateLabel = (iso: string) => iso.split("-").reverse().join("/");
+
+// 2026-12-16 -> Thứ 4
+export const weekdayLabel = (iso: string) =>
+  DAY_LABELS[DAYS[(new Date(`${iso}T00:00Z`).getUTCDay() + 6) % 7] ?? "mon"];
+
+const DAY_COLORS = ["var(--g-culture)", "var(--g-food)", "var(--g-fun)", "var(--g-nature)"];
+/** The colour of the plan's nth day, on the map and on its stops. */
+export const dayColor = (n: number) => DAY_COLORS[n % DAY_COLORS.length] ?? "var(--accent)";
 
 const toMinutes = (hhmm: string) => {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);

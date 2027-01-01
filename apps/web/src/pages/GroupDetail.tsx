@@ -4,10 +4,12 @@ import { api, messageOf, problemSlug, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
 import { useConfirm } from "../components/ConfirmDialog.tsx";
+import { Seal, StampArt } from "../components/Postal.tsx";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { useToast } from "../components/Toast.tsx";
-import { formatVnd, isVndInput, MAX_VND } from "../labels.ts";
+import { formatDateTime, formatVnd, isVndInput, MAX_VND } from "../labels.ts";
 import { dateLabel } from "../planUtil.ts";
+import { usePlaces } from "../places.ts";
 import type { Plan } from "../types.ts";
 import type { Group } from "./Groups.tsx";
 import { NotFound } from "./NotFound.tsx";
@@ -20,6 +22,7 @@ export function GroupDetail() {
   const location = useLocation();
   const navigate = useNavigate();
   const user = useUser();
+  const { byId } = usePlaces();
   const toast = useToast();
   const askConfirm = useConfirm();
   const [group, setGroup] = useState<Group | null>(null);
@@ -178,179 +181,193 @@ export function GroupDetail() {
 
   const isOwner = user?.id === group.ownerId;
   return (
-    <section>
+    <section className="postal-page">
       <title>{`${group.name} · AI Travel Planner`}</title>
       <Link to="/groups" className="back">
         ← Các nhóm
       </Link>
-      <div className="page-head">
-        <h1>{group.name}</h1>
-        <Link to={`/trips/new?group=${group.id}`} className="btn-primary btn-link-block">
-          Lập lịch cho nhóm
-        </Link>
+      <div className="envelope letter">
+        <div className="envelope-body">
+          <div className="envelope-head">
+            <div>
+              <h1>{group.name}</h1>
+              <p className="letter-money">
+                <strong>{formatVnd(group.totalVnd)}</strong> cho cả nhóm
+                {group.lowestCapVnd !== null && (
+                  <>
+                    , mỗi người tối đa <strong>{formatVnd(group.lowestCapVnd)}</strong>
+                  </>
+                )}
+              </p>
+            </div>
+            <span className="stamp" aria-hidden="true">
+              <span className="stamp-letter">{group.name.charAt(0).toUpperCase()}</span>
+            </span>
+          </div>
+          <h2>{group.members.length} người đi cùng</h2>
+          <ul className="letter-members">
+            {group.members.map((m) => {
+              const you = m.userId === user?.id;
+              return (
+                <li key={m.userId}>
+                  <Seal name={m.displayName} />
+                  <div className="letter-name">
+                    <strong>{m.displayName}</strong>{" "}
+                    {m.userId === group.ownerId && <span className="badge">Chủ nhóm</span>}{" "}
+                    {you && <span className="badge badge-you">Bạn</span>}
+                  </div>
+                  {you ? (
+                    <form key={String(m.capVnd)} onSubmit={onCap} className="inline-form">
+                      <label>
+                        <span className="visually-hidden">Mức trần của bạn (₫)</span>
+                        <input
+                          name="capVnd"
+                          type="number"
+                          min={0}
+                          max={MAX_VND}
+                          step={1}
+                          defaultValue={m.capVnd ?? ""}
+                          placeholder="Không đặt"
+                        />
+                      </label>
+                      <button type="submit" className="btn-primary" disabled={busy}>
+                        Lưu
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-link"
+                        disabled={busy || m.capVnd === null}
+                        onClick={() => void onClearCap()}
+                      >
+                        Bỏ mức trần
+                      </button>
+                    </form>
+                  ) : (
+                    <p className={m.capVnd === null ? "muted" : undefined}>
+                      {m.capVnd === null ? "Không đặt mức trần" : `Tối đa ${formatVnd(m.capVnd)}`}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="muted small">
+            Mỗi thành viên chỉ đặt được mức trần của chính mình. Khi lập lịch, mỗi người chi không
+            quá mức trần thấp nhất trong nhóm và cả nhóm không quá tổng ngân sách.
+          </p>
+          <Link to={`/trips/new?group=${group.id}`} className="btn-primary btn-link-block">
+            Lập lịch cho nhóm
+          </Link>
+        </div>
       </div>
-      <p className="lede">
-        Tổng ngân sách <strong>{formatVnd(group.totalVnd)}</strong> · Mức trần thấp nhất{" "}
-        <strong>
-          {group.lowestCapVnd === null ? "chưa ai đặt" : formatVnd(group.lowestCapVnd)}
-        </strong>
-      </p>
       {error && (
         <p role="alert" className="status-error">
           {error}
         </p>
       )}
 
-      <div className="panel">
-        <h2>Thành viên</h2>
-        <table className="members">
-          <thead>
-            <tr>
-              <th scope="col">Tên</th>
-              <th scope="col">Mức trần cá nhân</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.members.map((m) => {
-              const you = m.userId === user?.id;
-              return (
-                <tr key={m.userId} data-you={you || undefined}>
-                  <th scope="row">
-                    {m.displayName}
-                    {m.userId === group.ownerId && <span className="badge"> Chủ nhóm</span>}
-                    {you && <span className="badge badge-you">Bạn</span>}
-                  </th>
-                  <td data-label="Mức trần cá nhân">
-                    {you ? (
-                      <form key={String(m.capVnd)} onSubmit={onCap} className="inline-form">
-                        <label>
-                          <span className="visually-hidden">Mức trần của bạn (₫)</span>
-                          <input
-                            name="capVnd"
-                            type="number"
-                            min={0}
-                            max={MAX_VND}
-                            step={1}
-                            defaultValue={m.capVnd ?? ""}
-                            placeholder="Không đặt"
-                          />
-                        </label>
-                        <button type="submit" className="btn-primary" disabled={busy}>
-                          Lưu
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-link"
-                          disabled={busy || m.capVnd === null}
-                          onClick={() => void onClearCap()}
-                        >
-                          Bỏ mức trần
-                        </button>
-                      </form>
-                    ) : m.capVnd === null ? (
-                      <span className="muted">Không đặt mức trần</span>
-                    ) : (
-                      formatVnd(m.capVnd)
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <p className="muted small help">
-          Mỗi thành viên chỉ đặt được mức trần của chính mình. Khi lập lịch, mỗi người chi không quá
-          mức trần thấp nhất trong nhóm và cả nhóm không quá tổng ngân sách.
-        </p>
-      </div>
-
-      {isOwner && (
-        <form key={group.name + group.totalVnd} onSubmit={onRename} className="form panel narrow">
-          <h2>Cài đặt nhóm</h2>
-          <label className="field">
-            <span>Tên nhóm</span>
-            <input
-              name="name"
-              required
-              maxLength={80}
-              pattern=".*\S.*"
-              title="Không được để trống"
-              defaultValue={group.name}
-            />
-          </label>
-          <label className="field">
-            <span>Tổng ngân sách (₫)</span>
-            <input
-              name="totalVnd"
-              type="number"
-              required
-              min={0}
-              max={MAX_VND}
-              step={1}
-              defaultValue={group.totalVnd}
-            />
-          </label>
-          <button type="submit" className="btn-primary" disabled={busy}>
-            Lưu thay đổi
-          </button>
-        </form>
-      )}
-
-      <div className="panel">
-        <h2>Lịch trình đã lưu</h2>
-        {plansError ? (
-          <ErrorState message={plansError} onRetry={() => setPlansAttempt((n) => n + 1)} />
-        ) : plans === null ? (
-          <Loading label="Đang tải lịch trình…" />
-        ) : plans.length === 0 ? (
-          <p className="muted">Nhóm chưa có lịch trình nào được chia sẻ.</p>
-        ) : (
-          <ul className="plan-list">
-            {plans.map((p) => {
-              const first = firstDate(p);
-              return (
-                <li key={p.id}>
-                  <Link to={`/plans/${p.id}`}>
-                    Lịch trình lưu lúc {new Date(p.savedAt ?? "").toLocaleString("vi-VN")}
-                  </Link>
-                  <span className="muted small">
-                    {" "}
-                    · {first ? `từ ${dateLabel(first)}` : "chưa có ngày"} · {p.stops.length} điểm
-                    dừng
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      <div className="panel">
-        <h2>Mời bạn bè</h2>
-        <button type="button" className="btn-primary" disabled={busy} onClick={onInvite}>
-          Tạo link mời
-        </button>
-        {invite && (
-          <div className="invite">
-            <p className="small muted">Link có hiệu lực 7 ngày, ai có link cũng tham gia được.</p>
-            <div className="inline-form">
-              <input
-                ref={inviteRef}
-                readOnly
-                value={invite}
-                className="invite-url"
-                onFocus={(e) => e.currentTarget.select()}
-                aria-label="Link mời"
-              />
-              <button type="button" className="btn-ghost-solid" onClick={() => void onCopy()}>
-                Sao chép
-              </button>
-            </div>
-            <p aria-live="polite" className="small">
-              {copyNote}
+      <div className="side-page">
+        <div>
+          <h2>Lịch trình đã lưu</h2>
+          {plansError ? (
+            <ErrorState message={plansError} onRetry={() => setPlansAttempt((n) => n + 1)} />
+          ) : plans === null ? (
+            <Loading label="Đang tải lịch trình…" />
+          ) : plans.length === 0 ? (
+            <p className="muted">
+              Nhóm chưa có lịch trình nào được chia sẻ. Lập lịch xong, bấm Lưu và chia sẻ cho nhóm
+              thì lịch sẽ nằm ở đây.
             </p>
+          ) : (
+            <ul className="trip-cards">
+              {plans.map((p) => {
+                const first = firstDate(p);
+                const ids = [...new Set(p.stops.map((s) => s.place))].slice(0, 4);
+                return (
+                  <li key={p.id}>
+                    <Link to={`/plans/${p.id}`}>
+                      <span className="trip-card-stamps" aria-hidden="true">
+                        {ids.map((id) => (
+                          <span key={id} className="stamp">
+                            <StampArt place={byId.get(id)} width={250} />
+                          </span>
+                        ))}
+                      </span>
+                      <strong>
+                        {first ? `Chuyến đi từ ${dateLabel(first)}` : "Chuyến đi chưa có ngày"}
+                      </strong>
+                      <span className="muted small">
+                        {p.stops.length} điểm dừng · lưu lúc {formatDateTime(p.savedAt ?? "")}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <div className="side-stack">
+          <div className="panel">
+            <h2>Mời bạn bè</h2>
+            <button type="button" className="btn-primary" disabled={busy} onClick={onInvite}>
+              Tạo link mời
+            </button>
+            {invite && (
+              <div className="invite">
+                <p className="small muted">
+                  Link có hiệu lực 7 ngày, ai có link cũng tham gia được.
+                </p>
+                <div className="inline-form">
+                  <input
+                    ref={inviteRef}
+                    readOnly
+                    value={invite}
+                    className="invite-url"
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Link mời"
+                  />
+                  <button type="button" className="btn-ghost-solid" onClick={() => void onCopy()}>
+                    Sao chép
+                  </button>
+                </div>
+                <p aria-live="polite" className="small">
+                  {copyNote}
+                </p>
+              </div>
+            )}
           </div>
-        )}
+          {isOwner && (
+            <form key={group.name + group.totalVnd} onSubmit={onRename} className="form panel">
+              <h2>Cài đặt nhóm</h2>
+              <label className="field">
+                <span>Tên nhóm</span>
+                <input
+                  name="name"
+                  required
+                  maxLength={80}
+                  pattern=".*\S.*"
+                  title="Không được để trống"
+                  defaultValue={group.name}
+                />
+              </label>
+              <label className="field">
+                <span>Tổng ngân sách (₫)</span>
+                <input
+                  name="totalVnd"
+                  type="number"
+                  required
+                  min={0}
+                  max={MAX_VND}
+                  step={1}
+                  defaultValue={group.totalVnd}
+                />
+              </label>
+              <button type="submit" className="btn-primary" disabled={busy}>
+                Lưu thay đổi
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </section>
   );

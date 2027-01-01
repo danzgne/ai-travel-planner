@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { messageOf } from "../api.ts";
 import { ErrorState, Loading } from "../components/States.tsx";
+import { formatUsd } from "../labels.ts";
 import { useApi } from "../useApi.ts";
+import { Select } from "../components/Select.tsx";
 
 interface Metrics {
   from: string;
@@ -28,7 +30,6 @@ interface Metrics {
 }
 
 const RANGES = { 1: "1 giờ qua", 24: "24 giờ qua", 168: "7 ngày qua" };
-const usd = (micro: number, digits = 4) => `$${(micro / 1_000_000).toFixed(digits)}`;
 const percent = (part: number, total: number) =>
   total === 0
     ? "Chưa có"
@@ -62,13 +63,11 @@ export function Dashboard() {
       <div className="inline-form ops-filters">
         <label className="field">
           <span>Khoảng thời gian</span>
-          <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {Object.entries(RANGES).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={String(hours)}
+            onChange={(v) => setHours(Number(v))}
+            options={Object.entries(RANGES)}
+          />
         </label>
         <button type="button" className="btn-ghost-solid" onClick={reload}>
           Làm mới
@@ -103,12 +102,14 @@ export function Dashboard() {
           />
           <Tile
             label="Chi phí mỗi lịch"
-            value={model.costPerPlanMicroUsd === null ? "Chưa có" : usd(model.costPerPlanMicroUsd)}
+            value={
+              model.costPerPlanMicroUsd === null ? "Chưa có" : formatUsd(model.costPerPlanMicroUsd)
+            }
           />
           <Tile
             label="Chi tháng này"
-            value={usd(spend.monthMicroUsd)}
-            note={`${percent(spend.monthMicroUsd, spend.capMicroUsd)} của trần ${usd(spend.capMicroUsd, 2)}`}
+            value={formatUsd(spend.monthMicroUsd)}
+            note={`${percent(spend.monthMicroUsd, spend.capMicroUsd)} của trần ${formatUsd(spend.capMicroUsd, 2)}`}
           />
         </dl>
 

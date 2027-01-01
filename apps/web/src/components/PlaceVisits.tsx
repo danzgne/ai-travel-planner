@@ -2,8 +2,10 @@ import { useState, type SubmitEvent } from "react";
 import { api, messageOf, sendJson, str } from "../api.ts";
 import { useUser } from "../auth.ts";
 import { useBusy } from "../busy.ts";
+import { formatDateTime } from "../labels.ts";
 import type { MyPlaces, Reviews } from "../types.ts";
 import { useApi } from "../useApi.ts";
+import { Postmark, Seal } from "./Postal.tsx";
 import { useToast } from "./Toast.tsx";
 
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
@@ -79,31 +81,45 @@ export function PlaceVisits({ placeId }: { placeId: string }) {
       )}
       {visit && (
         <p className="muted small">
-          Bạn đã check-in {visit.count} lần, gần nhất{" "}
-          {new Date(visit.lastAt).toLocaleString("vi-VN")}.
+          Bạn đã check-in {visit.count} lần, gần nhất {formatDateTime(visit.lastAt)}.
         </p>
       )}
       {user &&
         mine.data &&
         (visit ? (
-          <form key={own?.createdAt ?? "new"} className="form panel" onSubmit={onReview}>
-            <label className="field">
-              <span>Số sao</span>
-              <select name="stars" defaultValue={own?.stars ?? 5}>
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {stars(n)} ({n})
-                  </option>
+          <form key={own?.createdAt ?? "new"} className="write-card" onSubmit={onReview}>
+            <label className="write-text">
+              <span>Nhận xét của bạn</span>
+              <textarea
+                name="text"
+                maxLength={1000}
+                defaultValue={own?.text ?? ""}
+                placeholder="Nơi này có gì đáng nhớ, nên đi lúc nào?"
+              />
+            </label>
+            <div className="write-side">
+              <div className="write-postage">
+                <Postmark date={new Date(visit.lastAt)} />
+              </div>
+              <fieldset className="star-pick">
+                <legend>Số sao</legend>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <label key={n}>
+                    <input
+                      type="radio"
+                      name="stars"
+                      value={n}
+                      defaultChecked={n === (own?.stars ?? 5)}
+                    />
+                    <span className="visually-hidden">{n} sao</span>
+                    <span aria-hidden="true">★</span>
+                  </label>
                 ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Nhận xét</span>
-              <textarea name="text" maxLength={1000} rows={3} defaultValue={own?.text ?? ""} />
-            </label>
-            <button type="submit" className="btn-primary" disabled={busy}>
-              {own ? "Sửa đánh giá" : "Gửi đánh giá"}
-            </button>
+              </fieldset>
+              <button type="submit" className="btn-primary" disabled={busy}>
+                {own ? "Sửa đánh giá" : "Gửi đánh giá"}
+              </button>
+            </div>
           </form>
         ) : (
           <p className="muted small">Check-in tại đây rồi bạn mới viết đánh giá được.</p>
@@ -116,21 +132,24 @@ export function PlaceVisits({ placeId }: { placeId: string }) {
       {reviews.data && reviews.data.count === 0 && <p className="muted">Chưa có đánh giá nào.</p>}
       {reviews.data && reviews.data.count > 0 && (
         <>
-          <p>
+          <p className="review-sum">
             <strong>{reviews.data.average?.toLocaleString("vi-VN")}</strong> / 5 từ{" "}
             {reviews.data.count} người đã đến
           </p>
-          <ul className="cards">
+          <ul className="reviews">
             {reviews.data.reviews.map((r) => (
-              <li key={r.userId} className="panel card">
-                <p>
-                  <strong>{r.displayName}</strong>{" "}
-                  <span className="stars" aria-label={`${r.stars} trên 5 sao`}>
-                    {stars(r.stars)}
-                  </span>
-                </p>
-                {r.text && <p>{r.text}</p>}
-                <p className="muted small">{new Date(r.createdAt).toLocaleDateString("vi-VN")}</p>
+              <li key={r.userId}>
+                <Seal name={r.displayName} />
+                <div>
+                  <p>
+                    <strong>{r.displayName}</strong>{" "}
+                    <span className="stars" role="img" aria-label={`${r.stars} trên 5 sao`}>
+                      {stars(r.stars)}
+                    </span>
+                  </p>
+                  {r.text && <p>{r.text}</p>}
+                  <p className="muted small">{new Date(r.createdAt).toLocaleDateString("vi-VN")}</p>
+                </div>
               </li>
             ))}
           </ul>

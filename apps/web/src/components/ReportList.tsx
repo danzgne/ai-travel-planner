@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { REPORT_LABELS } from "../labels.ts";
+import { REPORT_LABELS, formatDateTime } from "../labels.ts";
 import { dateLabel } from "../planUtil.ts";
 import { placeName, type PlaceSummary } from "../places.ts";
 import type { StopReport } from "../types.ts";
@@ -20,7 +20,7 @@ export function ReportList({ reports, byId, runLinks = true }: Props) {
           </p>
           {r.note && <p>{r.note}</p>}
           <p className="muted small">
-            Ngày đi {dateLabel(r.date)} · gửi lúc {new Date(r.createdAt).toLocaleString("vi-VN")}
+            Ngày đi {dateLabel(r.date)} · gửi lúc {formatDateTime(r.createdAt)}
             {r.mine && " · bạn gửi"}
           </p>
           <p className="small">

@@ -7,6 +7,7 @@ import { useToast } from "../components/Toast.tsx";
 import { useApi } from "../useApi.ts";
 import { Dashboard } from "./OpsDashboard.tsx";
 import { Reports } from "./MyPlaces.tsx";
+import { Select } from "../components/Select.tsx";
 
 const TABS = {
   dashboard: "Dashboard",
@@ -17,6 +18,7 @@ const TABS = {
   reports: "Báo cáo điểm dừng",
 } as const;
 
+// Logs and traces keep the seconds; everywhere else uses formatDateTime.
 export const clock = (iso: string) =>
   new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -142,12 +144,16 @@ function Logs() {
         </label>
         <label className="field">
           <span>Level</span>
-          <select name="level" defaultValue={params.get("level") ?? ""}>
-            <option value="">Tất cả</option>
-            <option>info</option>
-            <option>warn</option>
-            <option>error</option>
-          </select>
+          <Select
+            name="level"
+            defaultValue={params.get("level") ?? ""}
+            options={[
+              ["", "Tất cả"],
+              ["info", "info"],
+              ["warn", "warn"],
+              ["error", "error"],
+            ]}
+          />
         </label>
         <button type="submit" className="btn-primary">
           Tìm

@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { api, ApiError, messageOf, problemSlug, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
 import { AgentWarning } from "../components/AgentWarning.tsx";
 import { PlacePicker } from "../components/PlacePicker.tsx";
 import { ReportStop } from "../components/ReportStop.tsx";
 import { SpendingPanel } from "../components/SpendingPanel.tsx";
-import { StopCard } from "../components/StopCard.tsx";
+import { RouteMap } from "../components/RouteMap.tsx";
+import { DayHead, StopCard } from "../components/StopCard.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { Violations, violationsOfStop } from "../components/Violations.tsx";
 import {
   allowDrop,
   DRAFT_PREFIX,
   dateLabel,
+  dayColor,
   groupByDay,
   moveToDay,
   newStopTimes,
@@ -20,9 +22,11 @@ import {
   sameStops,
   stopKey,
 } from "../planUtil.ts";
+import { formatVnd } from "../labels.ts";
 import { placeName, type PlaceSummary } from "../places.ts";
 import { useMenus } from "../usePlan.ts";
 import type { Plan, Stop, Trip, Violation } from "../types.ts";
+import { Select } from "../components/Select.tsx";
 
 interface Props {
   plan: Plan;
@@ -260,6 +264,11 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
   const inPlan = (s: Stop) => plan.stops.some((x) => x.date === s.date && x.place === s.place);
   const swapWith = (index: number, other: number | undefined) =>
     other === undefined ? undefined : () => setStops((l) => reorderStops(l, index, other));
+  // A stop keeps its card (open or closed) when it moves up or down, so the key follows the place.
+  const keyOf = (list: { stop: Stop }[], at: number) => {
+    const place = list[at]?.stop.place ?? "";
+    return `${place}#${list.slice(0, at).filter((x) => x.stop.place === place).length}`;
+  };
   const saved = plan.status === "saved";
   const shareLabel = saved
     ? trip.groupId
@@ -300,6 +309,7 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
           }}
         />
       )}
+      <RouteMap days={days} byId={byId} start={byId.get(trip.startingPoint)} />
       {trip.groupId && isAuthor && (
         <label className="check co-editing">
           <input
@@ -335,22 +345,24 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
       <Violations list={plan.violations} />
       <fieldset className="plain-set editor" disabled={busy}>
         <div className="editor-days">
-          {days.map((d) => (
+          {days.map((d, n) => (
             <div
               key={d.date}
               className="day"
+              style={{ "--day": dayColor(n) } as CSSProperties}
               onDragOver={allowDrop}
               onDrop={(e) => onDrop(e, d.date)}
             >
-              <h2>{dateLabel(d.date)}</h2>
+              <DayHead date={d.date} />
               <ol className="stops">
                 {d.stops.map(({ stop, index }, at) => (
                   <StopCard
-                    key={index}
+                    key={keyOf(d.stops, at)}
                     id={`stop-${index}`}
                     stop={stop}
                     number={index + 1}
                     name={placeName(byId, stop.place)}
+                    place={byId.get(stop.place)}
                     menu={menus.get(stop.place)}
                     members={members}
                     violations={violationsOfStop(markers, index)}
@@ -371,40 +383,39 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
               </ol>
               {d.stops.length === 0 && (
                 <p className="day-empty muted">
-                  Chưa có điểm dừng nào. Kéo một địa điểm vào đây, hoặc thêm ở bên dưới.
+                  Chưa có điểm dừng nào. Kéo một địa điểm vào đây, hoặc thêm ở mục Thêm điểm dừng.
                 </p>
               )}
             </div>
           ))}
         </div>
-        <div className="panel add-stop">
-          <h2>Thêm điểm dừng</h2>
-          <label className="field">
-            <span>Ngày</span>
-            <select value={addDate} onChange={(e) => setAddDate(e.target.value)}>
-              {trip.dates.map((d) => (
-                <option key={d} value={d}>
-                  {dateLabel(d)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <PlacePicker
-            places={places}
-            label="Địa điểm"
-            candidatesOnly
-            draggable
-            onPick={(p) => onAdd(p)}
-          />
+        <div className="editor-side">
+          <SpendingPanel spending={plan.spending} name={nameOf} grouped={trip.groupId !== null} />
+          {dirty && (
+            <p className="muted small">
+              Số tiền hiển thị là của bản đã lưu gần nhất, chưa gồm thay đổi.
+            </p>
+          )}
+          <div className="panel add-stop">
+            <h2>Thêm điểm dừng</h2>
+            <label className="field">
+              <span>Ngày</span>
+              <Select
+                value={addDate}
+                onChange={setAddDate}
+                options={trip.dates.map((d) => [d, dateLabel(d)])}
+              />
+            </label>
+            <PlacePicker
+              places={places}
+              label="Địa điểm"
+              candidatesOnly
+              draggable
+              onPick={(p) => onAdd(p)}
+            />
+          </div>
         </div>
       </fieldset>
-
-      <SpendingPanel spending={plan.spending} name={nameOf} grouped={trip.groupId !== null} />
-      {dirty && (
-        <p className="muted small">
-          Số tiền hiển thị là của bản đã lưu gần nhất, chưa gồm thay đổi.
-        </p>
-      )}
 
       <div ref={rejectedRef}>
         <Violations list={rejected} title="Chưa thể chia sẻ vì lịch trình còn vi phạm" />
@@ -421,6 +432,13 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
       )}
       {conflict === null && (
         <div className="action-bar">
+          <p
+            className="summary"
+            data-over={plan.spending.totalVnd > plan.spending.budgetVnd || undefined}
+          >
+            Tổng <strong>{formatVnd(plan.spending.totalVnd)}</strong> /{" "}
+            {formatVnd(plan.spending.budgetVnd)}
+          </p>
           {plan.violations.length > 0 && (
             <p className="small status-error">
               Còn {plan.violations.length} vi phạm; máy chủ sẽ từ chối khi chia sẻ.

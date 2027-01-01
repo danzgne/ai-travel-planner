@@ -6,11 +6,11 @@ import { recordRecent, tripLabel } from "../recent.ts";
 import { useBusy } from "../busy.ts";
 import { AgentProgress } from "../components/AgentProgress.tsx";
 import { AgentWarning } from "../components/AgentWarning.tsx";
+import { StampArt } from "../components/Postal.tsx";
 import { Stepper } from "../components/Stepper.tsx";
-import { imageSrc } from "../images.ts";
-import { categoryGroup, categoryLabel } from "../labels.ts";
+import { categoryLabel } from "../labels.ts";
 import { usePlaces } from "../places.ts";
-import type { Plan, Proposal as ProposalT, Trip } from "../types.ts";
+import type { Plan, Proposal as ProposalT, ProposalPlace, Trip } from "../types.ts";
 import { NotFound } from "./NotFound.tsx";
 
 type Choice = "pin" | "normal" | "remove";
@@ -127,8 +127,18 @@ export function Proposal() {
   const removed = count("remove");
   const locked = busy || proposal.status === "confirmed";
 
+  // By part of the day; the places added without the model have no real slot, so they come last.
+  const sections = [...new Set([...Object.keys(SLOTS), ...proposal.places.map((p) => p.slot)])]
+    .map((slot): [string, string, ProposalPlace[]] => [
+      slot,
+      SLOTS[slot] ?? slot,
+      proposal.places.filter((p) => p.slot === slot && !isFallback(p)),
+    ])
+    .concat([["", "Gợi ý thêm theo sở thích", proposal.places.filter(isFallback)]])
+    .filter(([, , places]) => places.length > 0);
+
   return (
-    <section>
+    <section className="postal-page">
       <title>Đề xuất của trợ lý · AI Travel Planner</title>
       <Stepper step={2} />
       <h1>Đề xuất của trợ lý</h1>
@@ -156,72 +166,84 @@ export function Proposal() {
         </p>
       )}
 
-      <ol className="proposal-list">
-        {proposal.places.map((p) => {
-          const info = byId.get(p.place);
-          const src = info?.image ? imageSrc(info.image.page, 240) : null;
-          const c = choiceOf(p.place);
-          const name = info?.name ?? p.place;
-          const byPreference = isFallback(p);
-          return (
-            <li
-              key={p.place}
-              className="proposal-row"
-              data-group={info ? categoryGroup(info.category) : undefined}
-              data-choice={c}
-              data-bad={bad.includes(p.place) || undefined}
-            >
-              <span className="proposal-thumb" aria-hidden="true">
-                {src ? (
-                  <img src={src} alt="" width={240} height={180} loading="lazy" />
-                ) : (
-                  <span className="result-placeholder">{name.charAt(0)}</span>
-                )}
-              </span>
-              <div className="proposal-body">
-                <h2>
-                  <Link to={`/places/${p.place}`} target="_blank" rel="noopener">
-                    {name}
-                    <span className="visually-hidden"> (mở trong tab mới)</span>
-                  </Link>
-                </h2>
-                {/* a fallback has no slot or reason from the model: its slot is a placeholder */}
-                <p className="muted small">
-                  {info && `${categoryLabel(info.category)} · ${info.district} · `}
-                  {byPreference ? (
-                    "Gợi ý theo sở thích"
-                  ) : (
-                    <>
-                      <span className="slot">{SLOTS[p.slot] ?? p.slot}</span> · Điểm{" "}
-                      <strong>{p.score}</strong>
-                    </>
-                  )}
-                </p>
-                {!byPreference && <p>{p.reason}</p>}
-                {bad.includes(p.place) && (
-                  <p role="alert" className="status-error small">
-                    Không xếp được địa điểm đã ghim này vào lịch.
-                  </p>
-                )}
-              </div>
-              <div className="toggle" role="group" aria-label={`Lựa chọn cho ${name}`}>
-                {CHOICES.map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={c === value}
-                    data-kind={value}
-                    disabled={locked}
-                    onClick={() => choose(p.place, value)}
+      {busy ? (
+        <AgentProgress
+          label="Trợ lý đang xếp lịch"
+          note="Những nơi bạn giữ lại đang được xếp theo giờ mở cửa và đường đi"
+          places={proposal.places.flatMap((p) => {
+            const info = byId.get(p.place);
+            return info && choiceOf(p.place) !== "remove" ? [info] : [];
+          })}
+        />
+      ) : (
+        sections.map(([slot, title, places]) => (
+          <div key={slot} className="picks">
+            <h2>
+              {title} <span className="muted small">{places.length} nơi</span>
+            </h2>
+            <ul>
+              {places.map((p) => {
+                const info = byId.get(p.place);
+                const c = choiceOf(p.place);
+                const name = info?.name ?? p.place;
+                return (
+                  <li
+                    key={p.place}
+                    className="pick"
+                    data-choice={c}
+                    data-bad={bad.includes(p.place) || undefined}
                   >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                    <div className="pick-photo">
+                      <StampArt place={info} width={500} />
+                      {/* a fallback has no score or reason from the model */}
+                      {!isFallback(p) && (
+                        <p className="pick-score">
+                          <span className="visually-hidden">Điểm hợp </span>
+                          <strong>{p.score.toLocaleString("vi-VN")}</strong>
+                          <span>/10</span>
+                        </p>
+                      )}
+                    </div>
+                    <div className="pick-body">
+                      <h3>
+                        <Link to={`/places/${p.place}`} target="_blank" rel="noopener">
+                          {name}
+                          <span className="visually-hidden"> (mở trong tab mới)</span>
+                        </Link>
+                      </h3>
+                      {info && (
+                        <p className="muted small">
+                          {categoryLabel(info.category)} · {info.district}
+                        </p>
+                      )}
+                      {!isFallback(p) && <p>{p.reason}</p>}
+                      {bad.includes(p.place) && (
+                        <p role="alert" className="status-error small">
+                          Không xếp được địa điểm đã ghim này vào lịch.
+                        </p>
+                      )}
+                      <div className="toggle" role="group" aria-label={`Lựa chọn cho ${name}`}>
+                        {CHOICES.map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={c === value}
+                            data-kind={value}
+                            disabled={locked}
+                            onClick={() => choose(p.place, value)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
+      )}
 
       {error && (
         <p role="alert" className="status-error">
@@ -231,7 +253,6 @@ export function Proposal() {
       <p className="muted small">
         Địa điểm đã ghim chắc chắn có trong lịch; địa điểm đã bỏ sẽ không xuất hiện.
       </p>
-      {busy && <AgentProgress label="Trợ lý đang xếp lịch…" />}
       <div className="action-bar">
         <button
           type="button"
