@@ -770,27 +770,7 @@ h2 {
   align-items: center;
   gap: 0.25rem;
 }
-.site-header nav .nav-name {
-  font-size: 0.85rem;
-  color: var(--ink-soft);
-  padding: 0 0.4rem;
-}
-.site-header nav button {
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  padding: 0.4rem 0.8rem;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.site-header nav button:hover {
-  background: var(--paper-deep);
-}
-.site-header nav a,
-.site-header nav button {
+.site-header nav a {
   white-space: nowrap;
 }
 .site-header nav a[aria-current="page"] {
@@ -868,9 +848,85 @@ main:focus {
   top: 0;
   transform: rotate(-45deg);
 }
-@media (max-width: 1240px) {
+/* the account circle and what it opens */
+.site-header .wordmark {
+  margin-right: auto;
+}
+.account {
+  position: relative;
+  flex: none;
+  margin-left: 0.75rem;
+}
+.account-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.account-toggle .seal {
+  transition: box-shadow 150ms;
+}
+.account-toggle:hover .seal,
+.account-toggle[data-here] .seal,
+.account-toggle[aria-expanded="true"] .seal {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.account-menu:not([hidden]) {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: grid;
+  width: 14rem;
+  padding: 0.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.account-menu strong {
+  padding: 0.5rem 0.75rem 0.65rem;
+  margin-bottom: 0.35rem;
+  overflow-wrap: anywhere;
+  font: 700 1.1rem / 1.3 var(--font-display);
+  border-bottom: 1px solid var(--line);
+}
+.account-menu a,
+.account-menu button {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  font: 500 0.95rem var(--font-body);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+.account-menu a:hover {
+  background: var(--paper-deep);
+}
+.account-menu button {
+  color: var(--warn);
+}
+.account-menu button:hover {
+  color: #fff;
+  background: var(--warn);
+}
+.account-menu a[aria-current="page"] {
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (max-width: 1120px) {
   .menu-toggle {
     display: grid;
+    order: 1;
   }
   /* the nav becomes a full-width dropdown under the header */
   .site-header nav.site-nav {
@@ -890,9 +946,7 @@ main:focus {
   .site-header nav.site-nav[data-open] {
     display: flex;
   }
-  .site-header .site-nav a,
-  .site-header .site-nav button,
-  .site-header .site-nav .nav-name {
+  .site-header .site-nav a {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -900,9 +954,6 @@ main:focus {
     border-radius: 10px;
     font-size: 1rem;
     text-align: left;
-  }
-  .site-header .site-nav .nav-name {
-    color: var(--ink-soft);
   }
 }
 

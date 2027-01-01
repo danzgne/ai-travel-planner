@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { AccountMenu } from "./components/AccountMenu.tsx";
 import { useConfirm } from "./components/ConfirmDialog.tsx";
 import { RequireUser } from "./components/RequireUser.tsx";
 import { ScrollToTop } from "./components/ScrollToTop.tsx";
@@ -102,20 +103,20 @@ export function App() {
                 <NavLink to="/groups">Nhóm</NavLink>
                 <NavLink to="/posts">Bảng tin</NavLink>
                 <NavLink to="/companions">Bạn đồng hành</NavLink>
-                <NavLink to="/me">Của tôi</NavLink>
                 {(role === "admin" || role === "observer") && <NavLink to="/ops">Vận hành</NavLink>}
                 {role === "admin" && <NavLink to="/admin">Quản trị</NavLink>}
-                <NavLink to="/profile" title={user.displayName}>
-                  Hồ sơ
-                </NavLink>
-                <button type="button" onClick={() => void onSignOut()}>
-                  Đăng xuất
-                </button>
               </>
             ) : (
               <NavLink to="/sign-in">Đăng nhập</NavLink>
             )}
           </nav>
+          {user && (
+            <AccountMenu
+              name={user.displayName}
+              onOpen={() => setMenuOpen(false)}
+              onSignOut={() => void onSignOut()}
+            />
+          )}
         </div>
       </header>
       <ScrollToTop />
