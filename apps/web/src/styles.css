@@ -1084,6 +1084,11 @@ section > .lede {
 .btn-link-block {
   display: inline-flex;
   align-items: center;
+  /* a long label wraps inside the button instead of spilling out of it */
+  height: auto;
+  min-height: 2.75rem;
+  padding-block: 0.6rem;
+  line-height: 1.3;
   margin-top: 0.75rem;
   text-decoration: none;
 }

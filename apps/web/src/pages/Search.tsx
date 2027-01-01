@@ -338,7 +338,7 @@ export function Search() {
               </Link>
             ) : (
               <Link to="/sign-in" className="btn-primary btn-link-block">
-                Đăng nhập để lập lịch trình cùng trợ lý
+                Đăng nhập để lập lịch trình
               </Link>
             )}
           </p>
