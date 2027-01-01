@@ -276,14 +276,6 @@ h2 {
   color: var(--warn);
   font-weight: 500;
 }
-.results {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
 [data-group] {
   --group: var(--g-culture);
 }
@@ -296,77 +288,10 @@ h2 {
 [data-group="fun"] {
   --group: var(--g-fun);
 }
-.result {
-  display: grid;
-  grid-template-columns: 8.5rem 1fr auto;
-  gap: 1rem;
-  align-items: center;
-  height: 100%;
-  padding: 0.75rem;
-  color: inherit;
-  text-decoration: none;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  transition:
-    transform 250ms var(--ease),
-    box-shadow 250ms var(--ease),
-    border-color 250ms;
-}
-.result:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--group) 40%, var(--line));
-  box-shadow: var(--shadow);
-}
-.result-thumb {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  border-radius: 10px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--group) 18%, var(--paper-deep));
-}
-.result-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 400ms var(--ease);
-}
-.result:hover .result-thumb img {
-  transform: scale(1.05);
-}
-.result-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
 .result-category {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--group);
-}
-.result-name {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-.result-meta {
-  display: flex;
-  gap: 0.75rem;
-  font-size: 0.85rem;
-  color: var(--ink-soft);
-}
-.result-arrow {
-  color: var(--line);
-  font-size: 1.25rem;
-  transition:
-    transform 250ms var(--ease),
-    color 250ms;
-}
-.result:hover .result-arrow {
-  color: var(--group);
-  transform: translateX(3px);
 }
 .price-on {
   color: var(--ink);
@@ -557,9 +482,6 @@ h2 {
   .field-wide {
     grid-column: span 1;
   }
-  .results {
-    grid-template-columns: 1fr;
-  }
   .place-grid {
     grid-template-columns: 1fr;
   }
@@ -568,12 +490,6 @@ h2 {
   }
 }
 @media (max-width: 520px) {
-  .result {
-    grid-template-columns: 6rem 1fr;
-  }
-  .result-arrow {
-    display: none;
-  }
   .gallery {
     grid-template-columns: 1fr;
   }
@@ -582,17 +498,6 @@ h2 {
   * {
     transition: none !important;
   }
-}
-.result-placeholder {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 0.5rem;
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: 2.5rem;
-  font-style: italic;
-  color: color-mix(in srgb, var(--group) 55%, transparent);
 }
 
 /* ---- accounts and groups ---- */
@@ -1447,27 +1352,6 @@ section > .lede {
 }
 
 /* ---- search: open now, filter chips, name search, paging ---- */
-.hero-cta {
-  margin: 1rem 0 0;
-}
-/* wide enough: the button sits beside the intro instead of pushing the results down */
-@media (min-width: 900px) {
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 2rem;
-    align-items: end;
-  }
-  .hero > * {
-    grid-column: 1;
-  }
-  .hero > .hero-cta {
-    grid-area: 3 / 2;
-  }
-}
-.hero-cta .btn-link-block {
-  margin-top: 0;
-}
 .time-fieldset {
   grid-column: span 2;
   display: grid;
@@ -3807,6 +3691,172 @@ section > .lede {
   .passport-save {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* ---- home: the stamps of the day, and the places as a sheet of stamps ---- */
+.hero-cta {
+  margin: 1.25rem 0 0;
+}
+.hero-cta .btn-link-block {
+  margin-top: 0;
+}
+.daily {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  min-height: 12.5rem; /* keeps its room while the places load */
+}
+.daily a,
+.result {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  filter: drop-shadow(0 6px 10px rgb(29 38 33 / 16%));
+  transition: transform 250ms var(--ease);
+}
+.daily a {
+  transform: rotate(-2deg);
+}
+.daily a:nth-child(even) {
+  transform: translateY(0.75rem) rotate(1.5deg);
+}
+.daily a:hover,
+.daily a:focus-visible {
+  z-index: 1;
+  transform: translateY(-4px);
+}
+.daily .stamp,
+.result .stamp {
+  display: block;
+  height: 100%;
+  background: var(--card);
+}
+.daily .stamp {
+  width: 8.25rem;
+  height: 11.75rem;
+}
+.daily .stamp img {
+  width: 100%;
+  height: 7.75rem;
+}
+.daily .stamp strong {
+  display: -webkit-box;
+  margin: 0.4rem 0.15rem 0;
+  overflow: hidden;
+  font: 700 0.85rem / 1.35 var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.daily .postmark {
+  position: absolute;
+  top: 3.25rem;
+  right: -1.75rem;
+  z-index: 2;
+  width: 7.5rem;
+  pointer-events: none;
+  opacity: 1;
+}
+.daily .postmark circle:first-of-type {
+  fill: rgb(255 252 246 / 85%);
+}
+@media (min-width: 1000px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2rem;
+    align-items: center;
+  }
+}
+.results {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.result {
+  height: 100%;
+}
+.result:hover {
+  transform: translateY(-3px);
+}
+.result .stamp img,
+.result .stamp-letter {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background-color: var(--paper-deep);
+}
+.result .stamp-letter {
+  font-size: 4rem;
+}
+.result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.4rem 0.4rem;
+}
+.result-name {
+  font: 700 1.05rem / 1.3 var(--font-display);
+}
+.result:hover .result-name {
+  text-decoration: underline;
+}
+.result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+@media (max-width: 1000px) {
+  .results {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .daily {
+    width: fit-content;
+    margin-top: 1.5rem;
+  }
+}
+@media (max-width: 640px) {
+  .results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .result-name {
+    font-size: 0.95rem;
+  }
+  /* four small stamps in one row: the names stay for screen readers */
+  .daily {
+    gap: 0.4rem;
+    width: auto;
+    min-height: 6.5rem;
+  }
+  .daily a {
+    flex: 1;
+    min-width: 0;
+  }
+  .daily .stamp {
+    width: auto;
+    height: auto;
+    padding: 6px;
+  }
+  .daily .stamp img {
+    height: 5.25rem;
+  }
+  .daily .stamp strong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+  }
+  .daily .postmark {
+    top: 3rem;
+    right: -0.5rem;
+    width: 5.5rem;
   }
 }
 

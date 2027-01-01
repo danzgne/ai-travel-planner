@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, messageOf } from "../api.ts";
 import { useUser } from "../auth.ts";
+import { Postmark, StampArt } from "../components/Postal.tsx";
 import { EmptyState, ErrorState, Loading } from "../components/States.tsx";
 import { imageSrc } from "../images.ts";
 import {
@@ -14,17 +15,8 @@ import {
   foldVi,
   hcmNow,
 } from "../labels.ts";
+import { usePlaces, type PlaceSummary } from "../places.ts";
 import { PriceLevel } from "./PriceLevel.tsx";
-
-interface PlaceSummary {
-  id: string;
-  name: string;
-  category: string;
-  district: string;
-  priceLevel: number;
-  candidate: boolean;
-  image: { page: string } | null;
-}
 
 const DISTRICTS = [
   "Bình Tân",
@@ -53,8 +45,6 @@ const PAGE = 24;
 const API_FIELDS = ["type", "district", "setting", "day", "time", "priceLevel"] as const;
 type Field = (typeof API_FIELDS)[number];
 type Values = Record<Field, string>;
-
-const thumbSrc = (p: PlaceSummary) => (p.image ? imageSrc(p.image.page, 320) : null);
 
 // A hand-typed price level must be 1 to 4; anything else is ignored, not sent.
 const priceOf = (raw: string | null): string => {
@@ -219,6 +209,33 @@ function FilterForm({ initial, onApply, onOpenNow, children }: FilterFormProps) 
   );
 }
 
+/** One place of each kind to look at, and a different four every day (Ho Chi Minh City time). */
+function DailyStamps() {
+  const { places } = usePlaces();
+  const day = Math.floor((Date.now() + 7 * 3_600_000) / 86_400_000);
+  const picks = ["culture", "food", "nature", "fun"].flatMap((group) => {
+    const pool = places.filter(
+      (p) =>
+        p.candidate && p.image && imageSrc(p.image.page, 1) && categoryGroup(p.category) === group,
+    );
+    const pick = pool[day % pool.length];
+    return pick ? [pick] : [];
+  });
+  return (
+    <nav className="daily" aria-label="Gợi ý hôm nay">
+      {picks.map((p) => (
+        <Link key={p.id} to={`/places/${p.id}`}>
+          <span className="stamp">
+            <StampArt place={p} width={330} />
+            <strong>{p.name}</strong>
+          </span>
+        </Link>
+      ))}
+      {picks.length > 0 && <Postmark />}
+    </nav>
+  );
+}
+
 export function Search() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -309,25 +326,28 @@ export function Search() {
     <>
       <title>Tìm địa điểm · AI Travel Planner</title>
       <section className="hero" aria-labelledby="search-heading">
-        <p className="eyebrow">Sổ tay du lịch Sài Gòn</p>
-        <h1 id="search-heading">
-          Đi đâu ở Sài Gòn <em>hôm nay?</em>
-        </h1>
-        <p className="lede">
-          Lọc theo loại hình, quận, giờ mở cửa và mức giá. Mỗi địa điểm có giờ mở cửa, thực đơn, ảnh
-          và bản đồ.
-        </p>
-        <p className="hero-cta">
-          {user ? (
-            <Link to="/trips/new" className="btn-primary btn-link-block">
-              Lập lịch trình cùng trợ lý
-            </Link>
-          ) : (
-            <Link to="/sign-in" className="btn-primary btn-link-block">
-              Đăng nhập để lập lịch trình cùng trợ lý
-            </Link>
-          )}
-        </p>
+        <div>
+          <p className="eyebrow">Sổ tay du lịch Sài Gòn</p>
+          <h1 id="search-heading">
+            Đi đâu ở Sài Gòn <em>hôm nay?</em>
+          </h1>
+          <p className="lede">
+            Lọc theo loại hình, quận, giờ mở cửa và mức giá. Mỗi địa điểm có giờ mở cửa, thực đơn,
+            ảnh và bản đồ.
+          </p>
+          <p className="hero-cta">
+            {user ? (
+              <Link to="/trips/new" className="btn-primary btn-link-block">
+                Lập lịch trình cùng trợ lý
+              </Link>
+            ) : (
+              <Link to="/sign-in" className="btn-primary btn-link-block">
+                Đăng nhập để lập lịch trình cùng trợ lý
+              </Link>
+            )}
+          </p>
+        </div>
+        <DailyStamps />
       </section>
 
       {/* key remounts the form when the filters change (URL, back/forward, chips) */}
@@ -387,34 +407,24 @@ export function Search() {
               {visible.map((p) => (
                 <li key={p.id} data-group={categoryGroup(p.category)}>
                   <Link to={`/places/${p.id}`} state={{ from: location.search }} className="result">
-                    <span className="result-thumb" aria-hidden="true">
-                      {thumbSrc(p) ? (
-                        <img
-                          src={thumbSrc(p) ?? undefined}
-                          alt=""
-                          width={320}
-                          height={240}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className="result-placeholder">{p.name.charAt(0)}</span>
-                      )}
-                    </span>
-                    <span className="result-body">
-                      <span className="result-category">{categoryLabel(p.category)}</span>
-                      <span className="result-name">{p.name}</span>
-                      <span className="result-meta">
-                        {p.district}
-                        <PriceLevel level={p.priceLevel} />
-                      </span>
-                      {!p.candidate && (
-                        <span className="badge" title="Chỉ để tham khảo, không đưa vào lịch trình">
-                          Không dùng cho lịch trình
+                    <span className="stamp">
+                      <StampArt place={p} width={500} />
+                      <span className="result-body">
+                        <span className="result-category">{categoryLabel(p.category)}</span>
+                        <span className="result-name">{p.name}</span>
+                        <span className="result-meta">
+                          {p.district}
+                          <PriceLevel level={p.priceLevel} />
                         </span>
-                      )}
-                    </span>
-                    <span className="result-arrow" aria-hidden="true">
-                      →
+                        {!p.candidate && (
+                          <span
+                            className="badge"
+                            title="Chỉ để tham khảo, không đưa vào lịch trình"
+                          >
+                            Không dùng cho lịch trình
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </Link>
                 </li>
