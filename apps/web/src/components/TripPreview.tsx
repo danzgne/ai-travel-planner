@@ -1,6 +1,7 @@
 import { imageSrc } from "../images.ts";
-import { DAYS, DAY_LABELS, categoryGroup, formatVnd } from "../labels.ts";
+import { categoryGroup, formatVnd } from "../labels.ts";
 import type { PlaceSummary } from "../places.ts";
+import { weekdayLabel } from "../planUtil.ts";
 import { TILE, worldX, worldY } from "./VisitMap.tsx";
 
 const ZOOM = 14;
@@ -78,8 +79,6 @@ const duration = (min: number) =>
   [min >= 60 && `${Math.floor(min / 60)} giờ`, min % 60 && `${min % 60} phút`]
     .filter(Boolean)
     .join(" ");
-const weekday = (iso: string) =>
-  DAY_LABELS[DAYS[(new Date(`${iso}T00:00Z`).getUTCDay() + 6) % 7] ?? "mon"];
 
 interface Props {
   start: PlaceSummary | null;
@@ -147,7 +146,7 @@ export function TripPreview({ start, places, dates, from, to, budgetVnd, groupNa
               <li key={d}>
                 <span>Tháng {Number(d.slice(5, 7))}</span>
                 <strong>{Number(d.slice(8, 10))}</strong>
-                <span>{weekday(d)}</span>
+                <span>{weekdayLabel(d)}</span>
               </li>
             ))}
           </ul>

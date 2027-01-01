@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { api, ApiError, messageOf, problemSlug, sendJson } from "../api.ts";
 import { useBusy } from "../busy.ts";
 import { AgentWarning } from "../components/AgentWarning.tsx";
 import { PlacePicker } from "../components/PlacePicker.tsx";
 import { ReportStop } from "../components/ReportStop.tsx";
 import { SpendingPanel } from "../components/SpendingPanel.tsx";
-import { StopCard } from "../components/StopCard.tsx";
+import { RouteMap } from "../components/RouteMap.tsx";
+import { DayHead, StopCard } from "../components/StopCard.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { Violations, violationsOfStop } from "../components/Violations.tsx";
 import {
   allowDrop,
   DRAFT_PREFIX,
   dateLabel,
+  dayColor,
   groupByDay,
   moveToDay,
   newStopTimes,
@@ -306,6 +308,7 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
           }}
         />
       )}
+      <RouteMap days={days} byId={byId} start={byId.get(trip.startingPoint)} />
       {trip.groupId && isAuthor && (
         <label className="check co-editing">
           <input
@@ -341,14 +344,15 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
       <Violations list={plan.violations} />
       <fieldset className="plain-set editor" disabled={busy}>
         <div className="editor-days">
-          {days.map((d) => (
+          {days.map((d, n) => (
             <div
               key={d.date}
               className="day"
+              style={{ "--day": dayColor(n) } as CSSProperties}
               onDragOver={allowDrop}
               onDrop={(e) => onDrop(e, d.date)}
             >
-              <h2>{dateLabel(d.date)}</h2>
+              <DayHead date={d.date} />
               <ol className="stops">
                 {d.stops.map(({ stop, index }, at) => (
                   <StopCard
@@ -357,6 +361,7 @@ export function PlanEditor({ plan, trip, members, places, byId, onPlan, isAuthor
                     stop={stop}
                     number={index + 1}
                     name={placeName(byId, stop.place)}
+                    place={byId.get(stop.place)}
                     menu={menus.get(stop.place)}
                     members={members}
                     violations={violationsOfStop(markers, index)}

@@ -5,7 +5,6 @@ import { useUser } from "../auth.ts";
 import { ErrorState, Loading } from "../components/States.tsx";
 import { Stepper } from "../components/Stepper.tsx";
 import { recordRecent, tripLabel } from "../recent.ts";
-import { dateLabel } from "../planUtil.ts";
 import { placeName, usePlaces } from "../places.ts";
 import { usePlan } from "../usePlan.ts";
 import { PlanEditor } from "./PlanEditor.tsx";
@@ -49,7 +48,7 @@ export function PlanRoute() {
   const isAuthor = user?.id === plan.authorId;
   const canEdit = isAuthor || plan.coEditing === true;
   return (
-    <section>
+    <section className="postal-page">
       {canEdit && <title>Chỉnh lịch trình · AI Travel Planner</title>}
       {isAuthor && <Stepper step={3} />}
       {trip.groupId && (
@@ -61,7 +60,7 @@ export function PlanRoute() {
         {isAuthor ? "Chỉnh lịch trình" : canEdit ? "Cùng sửa lịch trình" : "Lịch trình đã lưu"}
       </h1>
       <p className="muted small">
-        {trip.dates.map(dateLabel).join(" · ")} · {trip.hours.from}–{trip.hours.to} · Xuất phát từ{" "}
+        {trip.dates.length} ngày · {trip.hours.from}–{trip.hours.to} · Xuất phát từ{" "}
         {placeName(byId, trip.startingPoint)}
         {isAuthor && plan.runId && (
           <>
@@ -84,7 +83,13 @@ export function PlanRoute() {
           userId={user?.id}
         />
       ) : (
-        <SavedPlan plan={plan} members={members} byId={byId} grouped={trip.groupId !== null} />
+        <SavedPlan
+          plan={plan}
+          members={members}
+          byId={byId}
+          grouped={trip.groupId !== null}
+          startingPoint={trip.startingPoint}
+        />
       )}
     </section>
   );
