@@ -1401,10 +1401,6 @@ section > .lede {
 .empty-body {
   margin-top: 0.75rem;
 }
-.not-found h1 {
-  font-size: clamp(1.8rem, 1.2rem + 2vw, 2.6rem);
-  margin-bottom: 0.75rem;
-}
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
@@ -3535,6 +3531,21 @@ section > .lede {
 }
 .trip-card-stamps .stamp {
   flex: none;
+}
+
+/* a card that came back: no stamp */
+.not-found {
+  max-width: 38rem;
+  margin: clamp(1rem, 6vh, 4rem) auto;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.not-found h1 {
+  margin-top: 1.5rem;
+  font-size: clamp(1.8rem, 1.2rem + 2vw, 2.6rem);
 }
 @media (max-width: 480px) {
   .stop-card {

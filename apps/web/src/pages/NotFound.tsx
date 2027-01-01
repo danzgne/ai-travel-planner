@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Postmark } from "../components/Postal.tsx";
 
 interface Props {
   title?: string;
@@ -9,16 +10,20 @@ interface Props {
 
 export function NotFound({
   title = "Không tìm thấy trang",
-  message,
+  message = "Có thể đường dẫn bị gõ sai, hoặc trang đã được chuyển đi.",
   backTo = "/",
   backLabel = "← Quay lại tìm địa điểm",
 }: Props) {
   return (
-    <section className="status not-found">
+    <section className="not-found">
       <title>{`${title} · AI Travel Planner`}</title>
+      <div className="write-postage" aria-hidden="true">
+        <Postmark />
+        <span className="stamp-slot">Thiếu tem</span>
+      </div>
       <h1>{title}</h1>
-      {message && <p className="muted">{message}</p>}
-      <Link to={backTo} className="back-link">
+      <p className="muted">{message}</p>
+      <Link to={backTo} className="btn-primary btn-link-block">
         {backLabel}
       </Link>
     </section>
